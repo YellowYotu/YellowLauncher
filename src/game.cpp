@@ -8,7 +8,6 @@
 #include <thread>
 #include <mutex>
 #include <atomic>
-#include <sstream>
 using J=nlohmann::json;
 using std::runtime_error;
 wstring wide(const string& s){
@@ -33,14 +32,14 @@ string hex(const BYTE* data,int n){
     }
     return out;
 }
-string digest(std::istream& in,bool uuid=false){
+string digest(std::istream& in){
     struct Hash{
         HCRYPTPROV provider{};
         HCRYPTHASH hash{};
         ~Hash(){if(hash)CryptDestroyHash(hash);if(provider)CryptReleaseContext(provider,0);}
     } h;
     if(!CryptAcquireContextW(&h.provider,nullptr,nullptr,PROV_RSA_AES,CRYPT_VERIFYCONTEXT)||
-       !CryptCreateHash(h.provider,uuid?CALG_MD5:CALG_SHA1,0,0,&h.hash))throw runtime_error("Ошибка криптографии");
+       !CryptCreateHash(h.provider,CALG_SHA1,0,0,&h.hash))throw runtime_error("Ошибка криптографии");
     BYTE buf[65536];
     while(in){
         in.read(reinterpret_cast<char*>(buf),sizeof buf);
@@ -48,7 +47,6 @@ string digest(std::istream& in,bool uuid=false){
     }
     DWORD len=20;
     if(in.bad()||!CryptGetHashParam(h.hash,HP_HASHVAL,buf,&len,0))throw runtime_error("Ошибка проверки файла");
-    if(uuid){buf[6]=(buf[6]&15)|48;buf[8]=(buf[8]&63)|128;}
     return hex(buf,len);
 }
 struct Http{
@@ -162,7 +160,15 @@ fs::path java(const string& component,const Send& send){
     return root/"bin/javaw.exe";
 }
 
-void play(const fs::path& game,const J& q,const J& ver,const string& nick,int ram,const Send& send){
+struct AuthenticatedAccount{
+    string playerName,uuid,accessToken,xuid,clientId;
+};
+
+// Only call this after Microsoft authentication and game ownership verification.
+[[maybe_unused]] void play(const fs::path& game,const J& q,const J& ver,const AuthenticatedAccount& account,int ram,const Send& send){
+    if(account.playerName.empty()||account.uuid.empty()||account.accessToken.empty()||account.xuid.empty()||account.clientId.empty()){
+        throw runtime_error("Для запуска требуется вход через Microsoft");
+    }
     string id=ver.at("id");
     auto root=home(),assets=root/"assets",folder=root/"versions"/id;
     fs::create_directories(game);
@@ -195,10 +201,9 @@ void play(const fs::path& game,const J& q,const J& ver,const string& nick,int ra
         resources.push_back({assets/"objects"/path,"https://resources.download.minecraft.net/"+path,sha});
     }
     batch(resources,send,"Ресурсы",58,99);
-    std::istringstream seed("OfflinePlayer:"+nick);
     std::map<string,string> vars{
-        {"auth_player_name",nick},{"auth_uuid",digest(seed,true)},{"auth_access_token","0"},
-        {"auth_xuid","0"},{"clientid","0"},{"user_type","legacy"},{"version_type","release"},
+        {"auth_player_name",account.playerName},{"auth_uuid",account.uuid},{"auth_access_token",account.accessToken},
+        {"auth_xuid",account.xuid},{"clientid",account.clientId},{"user_type","msa"},{"version_type","release"},
         {"version_name",id},{"assets_root",utf(assets)},{"assets_index_name",index},
         {"game_directory",utf(game)},{"natives_directory",utf(folder/"natives")},
         {"launcher_name","YellowLauncher"},{"launcher_version",YELLOW_VERSION},{"classpath",cp}
@@ -290,9 +295,14 @@ void handle(string request,Send send){
             ShellExecuteW(nullptr,L"open",game.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
             return;
         }
-        bool init=q.at("action")=="init";
-        auto versions=releases(init);
-        if(init){
+        if(q.at("action")=="play"){
+            throw runtime_error("Для запуска требуется вход через Microsoft");
+        }
+        if(q.at("action")!="init"){
+            throw runtime_error("Unknown action");
+        }
+        auto versions=releases(true);
+        {
             J ids=J::array(),profile=J::object();
             J installed=J::array();
             for(auto& v:versions){
@@ -306,21 +316,13 @@ void handle(string request,Send send){
                 }catch(const std::exception&){ /* Incomplete download */ }
             }
             if(fs::exists(settings)&&J::accept(std::ifstream(settings)))profile=read(settings);
-            send(J{{"versions",ids},{"installed",installed},{"profile",profile},{"status","Готов к игре"},{"done",true}}.dump());
+            if(!profile.is_object()){
+                profile=J::object();
+            }
+            profile.erase("nick");
+            send(J{{"versions",ids},{"installed",installed},{"profile",profile},{"status","Вход через Microsoft пока недоступен"},{"done",true}}.dump());
             return;
         }
-        string nick=q.at("nick"),id=q.at("version");
-        int ram=q.at("ram");
-        if(nick.size()<3||nick.size()>16||nick.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789_")!=string::npos)
-            throw runtime_error("Ник · 3–16 латинских букв, цифр или _");
-        if(ram<1024||ram>16384)throw runtime_error("Проверьте объём памяти");
-        for(auto& v:versions)if(v.at("id")==id){
-            std::ofstream(settings)<<q.dump();
-            play(game,q,v,nick,ram,send);
-            send(J{{"done",true},{"status","Игра закрыта"}}.dump());
-            return;
-        }
-        throw runtime_error("Версия не найдена");
     }catch(const std::exception& e){
         send(J{{"done",true},{"error",true},{"status",e.what()}}.dump(-1,' ',false,J::error_handler_t::replace));
     }

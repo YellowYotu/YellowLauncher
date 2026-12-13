@@ -1,6 +1,6 @@
 # YellowLauncher
 
-A lightweight launcher for Minecraft Java Edition on Windows x64. Manage vanilla installations, choose a wallpaper, and play with a local offline profile.
+A lightweight launcher for Minecraft Java Edition on Windows x64. Manage vanilla installations and choose a wallpaper. Game launch is temporarily disabled pending Microsoft account authentication and game ownership verification.
 
 [Download the latest release](https://github.com/YellowYotu/YellowLauncher/releases/latest)
 
@@ -8,8 +8,8 @@ A lightweight launcher for Minecraft Java Edition on Windows x64. Manage vanilla
 
 1. Download the Windows ZIP attached to the release.
 2. Extract the entire archive to a writable folder. Keep the DLLs and the UI folder alongside YellowLauncher.exe.
-3. Run YellowLauncher.exe and enter a player name.
-4. Choose a version and memory limit, then select Play. The first launch requires an internet connection to download game files and the Java runtime.
+3. Run YellowLauncher.exe.
+4. Choose a version and memory limit. Play is disabled until Microsoft sign-in and game ownership verification are implemented.
 
 The interface is available in English, Ukrainian, and Russian. Microsoft Edge WebView2 Runtime is required.
 
@@ -36,6 +36,6 @@ Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v1.0-b2-win64.zi
 
 ## Scope
 
-YellowLauncher supports stable vanilla releases from 1.19 onward. Offline profiles do not provide Microsoft authentication or access to servers that require it.
+YellowLauncher supports stable vanilla releases from 1.19 onward. Game launch is temporarily unavailable. Microsoft authentication and game ownership verification are not implemented in this revision.
 
 YellowLauncher is an independent project and is not affiliated with Mojang or Microsoft.

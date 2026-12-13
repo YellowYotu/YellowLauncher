@@ -2,7 +2,9 @@
 const words={
 customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
 play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
-nick:'Ник игрока|Нік гравця|Player name',version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
+authUnavailable:'Вход через Microsoft пока недоступен|Вхід через Microsoft поки недоступний|Microsoft sign-in is not available yet',
+'Вход через Microsoft пока недоступен':'Вход через Microsoft пока недоступен|Вхід через Microsoft поки недоступний|Microsoft sign-in is not available yet',
+'Для запуска требуется вход через Microsoft':'Для запуска требуется вход через Microsoft|Для запуску потрібен вхід через Microsoft|Microsoft sign-in is required to play',version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
 background:'Фон|Тло|Background',custom:'Выбрать фото…|Вибрати фото…|Choose image…',
 general:'Общие|Загальні|General',about:'О программе|Про програму|About',language:'Язык|Мова|Language',
 large:'Увеличить текст|Збільшити текст|Larger text',animate:'Плавные переходы|Плавні переходи|Page transitions',
@@ -26,7 +28,7 @@ access:'Нет доступа к GitHub. Проверьте права на ре
 network:'GitHub недоступен|GitHub недоступний|GitHub unavailable',invalid:'Не удалось проверить или сохранить сборку|Не вдалося перевірити або зберегти збірку|Could not verify or save the build',
 staged:'Установка при выходе из лаунчера|Встановлення при виході|Will install on exit',
 revert:'Лаунчер перезапустится. Автообновление отключится.|Лаунчер перезапуститься. Автооновлення вимкнеться.|The launcher will restart. Automatic updates will be disabled.',
-retry:'Повторить|Повторити|Retry',gb:'ГБ|ГБ|GB',badnick:'Ник · 3–16 латинских букв, цифр или _|Нік · 3–16 латинських літер, цифр або _|Name · 3–16 letters A–Z, digits or _',
+retry:'Повторить|Повторити|Retry',gb:'ГБ|ГБ|GB',
 'Готов к игре':'Готов к игре|Готово до гри|Ready to play','Игра закрыта':'Игра закрыта|Гру закрито|Game closed',
 'Загрузка версий…':'Загрузка версий…|Завантаження версій…|Loading versions…','Подготовка игры…':'Подготовка игры…|Підготовка гри…|Preparing game…',
 'Проверка версии':'Проверка версии|Перевірка версії|Checking version','Клиент и библиотеки':'Клиент и библиотеки|Клієнт і бібліотеки|Client and libraries',
@@ -111,15 +113,10 @@ function render(){
     label.append(sub);row.append(label)
     function action(key,fn,group=row){
       const b=document.createElement('button')
-      b.textContent=t(key);b.onclick=fn;b.disabled=button.disabled
+      b.textContent=t(key);b.onclick=fn;b.disabled=loading
       group.append(b);return b
     }
-    action('play',()=>{
-      if(button.disabled)return
-      selected=x.id?x:null
-      version.value=x.version;ram.value=x.ram;ram.oninput()
-      go('play');form.requestSubmit()
-    }).className='gold'
+    action('play',()=>{}).disabled=true
     action('settings',()=>edit(x))
     action('folder',()=>post(JSON.stringify({action:'folder',instance:x.id||''})))
     if(x.id){
@@ -151,8 +148,7 @@ function updateStatus(){
 function setLanguage(){
   document.documentElement.lang=prefs.lang||'ru'
   all('[data-t]').forEach(n=>n.textContent=t(n.dataset.t))
-  nick.placeholder=t('nick')
-  button.textContent=t(version.length||button.disabled?'play':'retry')
+  button.textContent=t(version.length||loading?'play':'retry')
   statusLine.textContent=translate(statusLine.dataset.raw||'Загрузка версий…')
   ram.oninput();updateStatus();render()
 }

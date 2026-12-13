@@ -1,33 +1,35 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
 const form = $('form'), button = $(".bar button"), statusLine = $('[role=status]')
-const nick = $('#nick'), version = $('#version'), ram = $('#ram')
+const version = $('#version'), ram = $('#ram')
+let loading = false
 ram.oninput = () => {
   ram.style.setProperty('--fill',100*(ram.value-ram.min)/(ram.max-ram.min)+'%')
   $('output').value = Number(ram.value)/1024 + ' ' + t('gb')
 }
 ram.oninput()
-function request(data) {
+function request() {
+  loading = true
   el("#create").disabled=true
-  button.disabled = nick.disabled = $('fieldset').disabled = true
+  button.disabled = $('fieldset').disabled = true
   $('progress').value = 0
   statusLine.className = ''
-  statusLine.textContent = data.action === 'init' ? 'Загрузка версий…' : 'Подготовка игры…'
+  statusLine.textContent = 'Загрузка версий…'
   statusLine.dataset.raw=statusLine.textContent
   statusLine.textContent=translate(statusLine.textContent)
-  window.chrome.webview.postMessage(JSON.stringify(data))
+  window.chrome.webview.postMessage(JSON.stringify({action:'init'}))
 }
 window.chrome.webview.addEventListener('message', ({data}) => {
   if(data.update){receiveUpdate(data.update);return}
   if("wallpaper" in data){receiveWallpaper(data.wallpaper);return}
   if(data.installedId){downloaded.add(data.installedId);render()}
   if(data.versions) {
+    version.replaceChildren()
     for(const id of data.versions) version.add(new Option(id,id))
     downloaded=new Set(data.installed)
     const profile = data.profile
     if(data.versions.includes(profile.version)) version.value = profile.version
     selected=installs.find(x=>x.id===profile.instance&&x.version===profile.version)||null
-    nick.value = profile.nick || ''
     ram.value = selected?.ram || defaults[version.value]?.ram || profile.ram || 4096
     ram.oninput()
   }
@@ -36,8 +38,9 @@ window.chrome.webview.addEventListener('message', ({data}) => {
   statusLine.className = data.error ? 'error' : ''
   $('progress').value = data.progress || 0
   if(data.done) {
-    nick.disabled = $('fieldset').disabled = !version.length
-    button.disabled = false
+    loading = false
+    $('fieldset').disabled = !version.length
+    button.disabled = !!version.length
     el("#create").disabled=!version.length
     render()
     button.textContent = version.length ? t('play') : t('retry')
@@ -46,16 +49,10 @@ window.chrome.webview.addEventListener('message', ({data}) => {
 })
 form.onsubmit = event => {
   event.preventDefault()
-  if(button.disabled)return
-  if(version.length && !nick.validity.valid){
-    statusLine.className="error"
-    statusLine.textContent=t("badnick")
-    nick.focus()
-    return
-  }
-  request(version.length ? {action:'play',nick:nick.value,version:version.value,ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[version.value])?.width||0,height:(selected||defaults[version.value])?.height||0} : {action:'init'})
+  if(button.disabled || version.length)return
+  request()
 }
-request({action:'init'})
+request()
 
 
 document.addEventListener('contextmenu',e=>e.preventDefault())
