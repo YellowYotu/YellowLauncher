@@ -1,43 +1,61 @@
 'use strict'
 const words={
-customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
-play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
-authUnavailable:'Вход через Microsoft пока недоступен|Вхід через Microsoft поки недоступний|Microsoft sign-in is not available yet',
-'Вход через Microsoft пока недоступен':'Вход через Microsoft пока недоступен|Вхід через Microsoft поки недоступний|Microsoft sign-in is not available yet',
-'Для запуска требуется вход через Microsoft':'Для запуска требуется вход через Microsoft|Для запуску потрібен вхід через Microsoft|Microsoft sign-in is required to play',version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
-background:'Фон|Тло|Background',custom:'Выбрать фото…|Вибрати фото…|Choose image…',
-general:'Общие|Загальні|General',about:'О программе|Про програму|About',language:'Язык|Мова|Language',
-large:'Увеличить текст|Збільшити текст|Larger text',animate:'Плавные переходы|Плавні переходи|Page transitions',
-updates:'Обновления|Оновлення|Updates',automatic:'Скачивать в фоне и устанавливать при выходе|Завантажувати у фоні й встановлювати при виході|Download in background and install on exit',
-delay:'Напоминать позже|Нагадувати пізніше|Remind me later',next:'При следующем запуске|При наступному запуску|Next launch',
-hour:'Через час|Через годину|In one hour',day:'Через сутки|Через добу|In 24 hours',week:'Через неделю|Через тиждень|In one week',
-check:'Проверить обновления|Перевірити оновлення|Check for updates',rollback:'Откатить сборку|Повернути збірку|Roll back',
-components:'Компоненты|Компоненти|Components',downloaded:'Скачано|Завантажено|Downloaded',
+  accounts:'Аккаунты|Облікові записи|Accounts',
+  signedOut:'Вы не вошли в аккаунт|Ви не ввійшли в обліковий запис|Not signed in',
+  loginTitle:'Войдите в аккаунт Microsoft|Увійдіть в обліковий запис Microsoft|Sign in to Microsoft',
+  loginHint:'Подключите аккаунт с лицензией Minecraft Java Edition, чтобы играть. Можно продолжить настройку лаунчера без входа.|Підключіть обліковий запис із ліцензією Minecraft Java Edition, щоб грати. Можна продовжити налаштування без входу.|Connect an account that owns Minecraft Java Edition to play. You can continue configuring the launcher without signing in.',
+  remindLoginLater:'Напомнить позже|Нагадати пізніше|Remind me later',
+  neverRemindLogin:'Больше не напоминать|Більше не нагадувати|Do not remind again',
+  loginReminder:'Напоминать о входе при запуске|Нагадувати про вхід під час запуску|Remind me to sign in on startup',
+  authRequired:'Для игры необходимо войти через Microsoft.|Для гри потрібно ввійти через Microsoft.|Microsoft sign-in is required to play.',
+  online:'Вход выполнен|Вхід виконано|Signed in',
+  signIn:'Войти через Microsoft|Увійти через Microsoft|Sign in with Microsoft',
+  signOut:'Выйти|Вийти|Sign out',
+  authConfig:'Не удалось начать вход. Проверьте Client ID и разрешения приложения.|Не вдалося почати вхід. Перевірте Client ID і дозволи застосунку.|Unable to start sign-in. Check the Client ID and application permissions.',
+  authFailed:'Не удалось войти. Повторите вход и проверьте профиль Xbox.|Не вдалося увійти. Спробуйте знову й перевірте профіль Xbox.|Sign-in failed. Try again and check your Xbox profile.',
+  authNetwork:'Нет связи с сервисами входа|Немає зв’язку із сервісами входу|Cannot reach sign-in services',
+  denied:'Сервис отклонил доступ. Проверьте разрешения приложения.|Сервіс відхилив доступ. Перевірте дозволи застосунку.|Access denied. Check application permissions.',
+  noGame:'Не найдена лицензия или профиль Java Edition.|Ліцензію або профіль Java Edition не знайдено.|Java Edition license or profile not found.',
+  storage:'Ошибка хранилища Windows|Помилка сховища Windows|Windows credential storage error',
+  deviceHint:'Введите этот код на странице Microsoft. Никому его не сообщайте.|Введіть цей код на сторінці Microsoft. Нікому його не повідомляйте.|Enter this code on the Microsoft page. Do not share it.',
+  openLogin:'Открыть Microsoft|Відкрити Microsoft|Open Microsoft',
+  authWait:'Подключение…|Підключення…|Connecting…',
+  customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
+  play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
+  version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
+  background:'Фон|Тло|Background',custom:'Выбрать фото…|Вибрати фото…|Choose image…',
+  general:'Общие|Загальні|General',about:'О программе|Про програму|About',language:'Язык|Мова|Language',
+  large:'Увеличить текст|Збільшити текст|Larger text',animate:'Плавные переходы|Плавні переходи|Page transitions',
+  updates:'Обновления|Оновлення|Updates',automatic:'Скачивать в фоне и устанавливать при выходе|Завантажувати у фоні й встановлювати при виході|Download in background and install on exit',
+  delay:'Напоминать позже|Нагадувати пізніше|Remind me later',next:'При следующем запуске|При наступному запуску|Next launch',
+  hour:'Через час|Через годину|In one hour',day:'Через сутки|Через добу|In 24 hours',week:'Через неделю|Через тиждень|In one week',
+  check:'Проверить обновления|Перевірити оновлення|Check for updates',rollback:'Откатить сборку|Повернути збірку|Roll back',
+  components:'Компоненты|Компоненти|Components',downloaded:'Скачано|Завантажено|Downloaded',
 
-releases:'Релизы|Випуски|Releases',bug:'Сообщить об ошибке|Повідомити про помилку|Report a bug',
-search:'Поиск|Пошук|Search',sort:'Сортировка|Сортування|Sort by',name:'Название|Назва|Name',create:'Новая установка|Нове встановлення|New installation',
-edit:'Изменить|Змінити|Edit',duplicate:'Дублировать|Дублювати|Duplicate',remove:'Удалить|Видалити|Delete',folder:'Открыть папку|Відкрити теку|Open folder',
-isolated:'У установки своя папка миров. Копируются только настройки.|Окрема тека світів. Копіюються лише налаштування.|Separate saves folder. Duplicating copies settings only.',
-keep:'Миры и файлы останутся на диске.|Світи й файли залишаться на диску.|Worlds and files will stay on disk.',
-cancel:'Отмена|Скасувати|Cancel',save:'Сохранить|Зберегти|Save',resolution:'Разрешение окна|Роздільність вікна|Window size',
-latest:'Последний релиз|Останній випуск|Latest release',empty:'Ничего не найдено|Нічого не знайдено|No results',
-available:'Доступно обновление|Доступне оновлення|Update available',later:'Обновить позже|Оновити пізніше|Update later',now:'Обновить сейчас|Оновити зараз|Update now',
-checking:'Проверка GitHub…|Перевірка GitHub…|Checking GitHub…',loading:'Загрузка и проверка…|Завантаження та перевірка…|Downloading and verifying…',
-current:'Новых сборок нет|Нових збірок немає|Up to date',build:'Сборка|Збірка|Build',dawn:'Рассвет|Світанок|Dawn',
-access:'Нет доступа к GitHub. Проверьте права на репозиторий и запись YellowLauncher:GitHub в Windows.|Немає доступу до GitHub. Перевірте права та запис YellowLauncher:GitHub у Windows.|GitHub access denied. Check repository permissions and the YellowLauncher:GitHub Windows credential.',
-network:'GitHub недоступен|GitHub недоступний|GitHub unavailable',invalid:'Не удалось проверить или сохранить сборку|Не вдалося перевірити або зберегти збірку|Could not verify or save the build',
-staged:'Установка при выходе из лаунчера|Встановлення при виході|Will install on exit',
-revert:'Лаунчер перезапустится. Автообновление отключится.|Лаунчер перезапуститься. Автооновлення вимкнеться.|The launcher will restart. Automatic updates will be disabled.',
-retry:'Повторить|Повторити|Retry',gb:'ГБ|ГБ|GB',
-'Готов к игре':'Готов к игре|Готово до гри|Ready to play','Игра закрыта':'Игра закрыта|Гру закрито|Game closed',
-'Загрузка версий…':'Загрузка версий…|Завантаження версій…|Loading versions…','Подготовка игры…':'Подготовка игры…|Підготовка гри…|Preparing game…',
-'Проверка версии':'Проверка версии|Перевірка версії|Checking version','Клиент и библиотеки':'Клиент и библиотеки|Клієнт і бібліотеки|Client and libraries',
-'Ресурсы':'Ресурсы|Ресурси|Assets','Minecraft запущен':'Minecraft запущен|Minecraft запущено|Minecraft running',
-'Загрузка Deep Freeze…':'Загрузка Deep Freeze…|Завантаження Deep Freeze…|Loading Deep Freeze…',
-'Не удалось открыть изображение':'Не удалось открыть изображение|Не вдалося відкрити зображення|Cannot open image',
-'Выберите JPG, PNG или WebP':'Выберите JPG, PNG или WebP|Виберіть JPG, PNG або WebP|Choose JPG, PNG or WebP',
-'Фон не удалось сохранить':'Фон не удалось сохранить|Не вдалося зберегти тло|Unable to save wallpaper',
-'Deep Freeze недоступен. Попробуйте позже.':'Deep Freeze недоступен. Попробуйте позже.|Deep Freeze недоступний. Спробуйте пізніше.|Deep Freeze unavailable. Try again later.'
+  releases:'Релизы|Випуски|Releases',bug:'Сообщить об ошибке|Повідомити про помилку|Report a bug',
+  search:'Поиск|Пошук|Search',sort:'Сортировка|Сортування|Sort by',name:'Название|Назва|Name',create:'Новая установка|Нове встановлення|New installation',
+  edit:'Изменить|Змінити|Edit',duplicate:'Дублировать|Дублювати|Duplicate',remove:'Удалить|Видалити|Delete',folder:'Открыть папку|Відкрити теку|Open folder',
+  isolated:'У установки своя папка миров. Копируются только настройки.|Окрема тека світів. Копіюються лише налаштування.|Separate saves folder. Duplicating copies settings only.',
+  keep:'Миры и файлы останутся на диске.|Світи й файли залишаться на диску.|Worlds and files will stay on disk.',
+  cancel:'Отмена|Скасувати|Cancel',save:'Сохранить|Зберегти|Save',resolution:'Разрешение окна|Роздільність вікна|Window size',
+  latest:'Последний релиз|Останній випуск|Latest release',empty:'Ничего не найдено|Нічого не знайдено|No results',
+  available:'Доступно обновление|Доступне оновлення|Update available',later:'Обновить позже|Оновити пізніше|Update later',now:'Обновить сейчас|Оновити зараз|Update now',
+  checking:'Проверка GitHub…|Перевірка GitHub…|Checking GitHub…',loading:'Загрузка и проверка…|Завантаження та перевірка…|Downloading and verifying…',
+  current:'Новых сборок нет|Нових збірок немає|Up to date',build:'Сборка|Збірка|Build',dawn:'Рассвет|Світанок|Dawn',
+  access:'Нет доступа к GitHub. Проверьте права на репозиторий и запись YellowLauncher:GitHub в Windows.|Немає доступу до GitHub. Перевірте права та запис YellowLauncher:GitHub у Windows.|GitHub access denied. Check repository permissions and the YellowLauncher:GitHub Windows credential.',
+  network:'GitHub недоступен|GitHub недоступний|GitHub unavailable',invalid:'Не удалось проверить или сохранить сборку|Не вдалося перевірити або зберегти збірку|Could not verify or save the build',
+  staged:'Установка при выходе из лаунчера|Встановлення при виході|Will install on exit',
+  revert:'Лаунчер перезапустится. Автообновление отключится.|Лаунчер перезапуститься. Автооновлення вимкнеться.|The launcher will restart. Automatic updates will be disabled.',
+  retry:'Повторить|Повторити|Retry',gb:'ГБ|ГБ|GB',
+  'Готов к игре':'Готов к игре|Готово до гри|Ready to play','Игра закрыта':'Игра закрыта|Гру закрито|Game closed',
+  'Загрузка версий…':'Загрузка версий…|Завантаження версій…|Loading versions…','Подготовка игры…':'Подготовка игры…|Підготовка гри…|Preparing game…',
+  'Проверка версии':'Проверка версии|Перевірка версії|Checking version','Клиент и библиотеки':'Клиент и библиотеки|Клієнт і бібліотеки|Client and libraries',
+  'Ресурсы':'Ресурсы|Ресурси|Assets','Minecraft запущен':'Minecraft запущен|Minecraft запущено|Minecraft running',
+  'Загрузка Deep Freeze…':'Загрузка Deep Freeze…|Завантаження Deep Freeze…|Loading Deep Freeze…',
+  'Не удалось открыть изображение':'Не удалось открыть изображение|Не вдалося відкрити зображення|Cannot open image',
+  'Выберите JPG, PNG или WebP':'Выберите JPG, PNG или WebP|Виберіть JPG, PNG або WebP|Choose JPG, PNG or WebP',
+  'Фон не удалось сохранить':'Фон не удалось сохранить|Не вдалося зберегти тло|Unable to save wallpaper',
+  'Deep Freeze недоступен. Попробуйте позже.':'Deep Freeze недоступен. Попробуйте позже.|Deep Freeze недоступний. Спробуйте пізніше.|Deep Freeze unavailable. Try again later.'
 }
 const el=s=>document.querySelector(s)
 const all=s=>document.querySelectorAll(s)
@@ -113,10 +131,15 @@ function render(){
     label.append(sub);row.append(label)
     function action(key,fn,group=row){
       const b=document.createElement('button')
-      b.textContent=t(key);b.onclick=fn;b.disabled=loading
+      b.textContent=t(key);b.onclick=fn;b.disabled=button.disabled
       group.append(b);return b
     }
-    action('play',()=>{}).disabled=true
+    action(onlineName?'play':'signIn',()=>{
+      if(button.disabled)return
+      selected=x.id?x:null
+      version.value=x.version;ram.value=x.ram;ram.oninput()
+      go('play');form.requestSubmit()
+    }).className='gold'
     action('settings',()=>edit(x))
     action('folder',()=>post(JSON.stringify({action:'folder',instance:x.id||''})))
     if(x.id){
@@ -148,7 +171,7 @@ function updateStatus(){
 function setLanguage(){
   document.documentElement.lang=prefs.lang||'ru'
   all('[data-t]').forEach(n=>n.textContent=t(n.dataset.t))
-  button.textContent=t(version.length||loading?'play':'retry')
+  refreshAccountLabels()
   statusLine.textContent=translate(statusLine.dataset.raw||'Загрузка версий…')
   ram.oninput();updateStatus();render()
 }
@@ -162,7 +185,7 @@ function check(forced=false){
   manual=forced;command('check')
 }
 function offer(){
-  if(!release||staged||checking||el('#upgrade').open)return
+  if(!release||staged||checking||document.querySelector('dialog[open]')||authBusy||restoring)return
   if(!manual&&(prefs.skip===release.build||snoozed===release.build||
       (prefs.defer===release.build&&prefs.until>Date.now())))return
   if(!manual&&prefs.automatic){command('stage');return}

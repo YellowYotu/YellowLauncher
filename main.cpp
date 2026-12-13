@@ -1,3 +1,4 @@
+#include "src/account.h"
 #include "src/update.h"
 #include <windows.h>
 #include <shlwapi.h>
@@ -5,6 +6,7 @@
 #include <thread>
 #include <atomic>
 #include <memory>
+#include <json.hpp>
 #include "src/game.h"
 
 static HWND window;
@@ -52,6 +54,11 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     if(!local || FAILED(args->TryGetWebMessageAsString(&raw))) return;
     auto request=utf(raw);
     CoTaskMemFree(raw);
+    if(request=="auth:cancel"){account::cancel();return;}
+    if(request=="auth:browser"){
+        ShellExecuteW(nullptr,L"open",L"https://microsoft.com/devicelogin",nullptr,nullptr,SW_SHOWNORMAL);
+        return;
+    }
     if(request=="link:repo"||request=="link:issues"){
         ShellExecuteW(nullptr,L"open",request=="link:repo"?L"https://github.com/YellowYotu/YellowLauncher/releases":L"https://github.com/YellowYotu/YellowLauncher/issues/new",nullptr,nullptr,SW_SHOWNORMAL);
         return;
@@ -70,11 +77,26 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     static std::atomic_bool fetching{};
     if((art?fetching:busy).exchange(true))return;
     std::thread([request,art]{
-        handle(request,[](string result){
+        string finalReply;
+        auto deliver=[](const string& result){
             auto data=new wstring(wide(result));
-            if(!PostMessageW(window,reply,0,reinterpret_cast<LPARAM>(data)))delete data;
+            if(!PostMessageW(window,reply,0,reinterpret_cast<LPARAM>(data))){
+                delete data;
+            }
+        };
+        handle(request,[&](string result){
+            const auto message=nlohmann::json::parse(result,nullptr,false);
+            if(!message.is_discarded()&&(message.value("done",false)||
+                (message.contains("account")&&message.value("account",string{})!="code"))){
+                finalReply=std::move(result);
+            }else{
+                deliver(result);
+            }
         });
         (art?fetching:busy)=false;
+        if(!finalReply.empty()){
+            deliver(finalReply);
+        }
         if(!art&&updates::restart())PostMessageW(window,WM_CLOSE,0,0);
     }).detach();
 });
@@ -150,6 +172,3 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     updates::finish();
     return 0;
 }
-
-
-

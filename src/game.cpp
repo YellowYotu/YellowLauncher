@@ -1,3 +1,4 @@
+#include "account.h"
 #include <set>
 #include "game.h"
 #include <windows.h>
@@ -160,15 +161,8 @@ fs::path java(const string& component,const Send& send){
     return root/"bin/javaw.exe";
 }
 
-struct AuthenticatedAccount{
-    string playerName,uuid,accessToken,xuid,clientId;
-};
-
-// Only call this after Microsoft authentication and game ownership verification.
-[[maybe_unused]] void play(const fs::path& game,const J& q,const J& ver,const AuthenticatedAccount& account,int ram,const Send& send){
-    if(account.playerName.empty()||account.uuid.empty()||account.accessToken.empty()||account.xuid.empty()||account.clientId.empty()){
-        throw runtime_error("Для запуска требуется вход через Microsoft");
-    }
+void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send){
+    account::current();
     string id=ver.at("id");
     auto root=home(),assets=root/"assets",folder=root/"versions"/id;
     fs::create_directories(game);
@@ -201,9 +195,10 @@ struct AuthenticatedAccount{
         resources.push_back({assets/"objects"/path,"https://resources.download.minecraft.net/"+path,sha});
     }
     batch(resources,send,"Ресурсы",58,99);
+    auto session=account::current();
     std::map<string,string> vars{
-        {"auth_player_name",account.playerName},{"auth_uuid",account.uuid},{"auth_access_token",account.accessToken},
-        {"auth_xuid",account.xuid},{"clientid",account.clientId},{"user_type","msa"},{"version_type","release"},
+        {"auth_player_name",session.name},{"auth_uuid",session.id},{"auth_access_token",session.token},
+        {"auth_xuid",session.xuid},{"clientid",session.client},{"user_type","msa"},{"version_type","release"},
         {"version_name",id},{"assets_root",utf(assets)},{"assets_index_name",index},
         {"game_directory",utf(game)},{"natives_directory",utf(folder/"natives")},
         {"launcher_name","YellowLauncher"},{"launcher_version",YELLOW_VERSION},{"classpath",cp}
@@ -278,6 +273,7 @@ fs::path officialWallpaper(){
 }
 
 void handle(string request,Send send){
+    if(request.starts_with("auth:")){account::command(request.substr(5),send);return;}
     if(request=="wallpaper"){
         try{send(J{{"wallpaper",utf(officialWallpaper().generic_wstring())}}.dump());}
         catch(...){send(J{{"wallpaper",nullptr}}.dump());}
@@ -295,14 +291,15 @@ void handle(string request,Send send){
             ShellExecuteW(nullptr,L"open",game.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
             return;
         }
-        if(q.at("action")=="play"){
-            throw runtime_error("Для запуска требуется вход через Microsoft");
+        bool init=q.at("action")=="init";
+        if(!init){
+            if(q.at("action")!="play"){
+                throw runtime_error("Unknown action");
+            }
+            account::current();
         }
-        if(q.at("action")!="init"){
-            throw runtime_error("Unknown action");
-        }
-        auto versions=releases(true);
-        {
+        auto versions=releases(init);
+        if(init){
             J ids=J::array(),profile=J::object();
             J installed=J::array();
             for(auto& v:versions){
@@ -320,9 +317,22 @@ void handle(string request,Send send){
                 profile=J::object();
             }
             profile.erase("nick");
-            send(J{{"versions",ids},{"installed",installed},{"profile",profile},{"status","Вход через Microsoft пока недоступен"},{"done",true}}.dump());
+            profile.erase("offlineNick");
+            profile.erase("online");
+            send(J{{"versions",ids},{"installed",installed},{"profile",profile},{"status","Готов к игре"},{"done",true}}.dump());
             return;
         }
+        string id=q.at("version");
+        int ram=q.at("ram");
+        if(ram<1024||ram>16384)throw runtime_error("Проверьте объём памяти");
+        for(auto& v:versions)if(v.at("id")==id){
+            J profile={{"version",id},{"ram",ram},{"instance",key},{"width",q.value("width",0)},{"height",q.value("height",0)}};
+            std::ofstream(settings)<<profile.dump();
+            play(game,q,v,ram,send);
+            send(J{{"done",true},{"status","Игра закрыта"}}.dump());
+            return;
+        }
+        throw runtime_error("Версия не найдена");
     }catch(const std::exception& e){
         send(J{{"done",true},{"error",true},{"status",e.what()}}.dump(-1,' ',false,J::error_handler_t::replace));
     }

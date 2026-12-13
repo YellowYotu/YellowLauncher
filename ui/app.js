@@ -2,59 +2,141 @@
 const $ = selector => document.querySelector(selector)
 const form = $('form'), button = $(".bar button"), statusLine = $('[role=status]')
 const version = $('#version'), ram = $('#ram')
-let loading = false
 ram.oninput = () => {
   ram.style.setProperty('--fill',100*(ram.value-ram.min)/(ram.max-ram.min)+'%')
   $('output').value = Number(ram.value)/1024 + ' ' + t('gb')
 }
 ram.oninput()
-function request() {
-  loading = true
-  el("#create").disabled=true
-  button.disabled = $('fieldset').disabled = true
-  $('progress').value = 0
-  statusLine.className = ''
-  statusLine.textContent = 'Загрузка версий…'
-  statusLine.dataset.raw=statusLine.textContent
-  statusLine.textContent=translate(statusLine.textContent)
-  window.chrome.webview.postMessage(JSON.stringify({action:'init'}))
+let onlineName='', loading=false, restoring=true, authBusy=false, reminderShown=false
+const loginButton=$('#signIn'), logoutButton=$('#signOut'), device=$('#device')
+const loginPrompt=$('#loginPrompt'), profileButton=$('#profileButton'), reminderSetting=$('#loginReminder')
+const neverRemind=$('#promptNever')
+reminderSetting.checked=prefs.loginReminder!==false
+reminderSetting.onchange=()=>{
+  prefs.loginReminder=reminderSetting.checked
+  savePrefs()
 }
-window.chrome.webview.addEventListener('message', ({data}) => {
+function syncControls(){
+  const busy=loading||authBusy||restoring
+  $('fieldset').disabled=busy||!version.length
+  $('#create').disabled=busy||!version.length
+  button.disabled=busy
+  loginButton.disabled=logoutButton.disabled=profileButton.disabled=busy
+  loginButton.hidden=!!onlineName
+  logoutButton.hidden=!onlineName
+  refreshAccountLabels()
+  render()
+}
+function refreshAccountLabels(){
+  profileButton.textContent=onlineName||t('signIn')
+  button.textContent=t(!version.length?'retry':onlineName?'play':'signIn')
+}
+function showAccounts(){
+  go('settings')
+  $('[data-sub="accounts"]').click()
+}
+function auth(action){
+  if(loading||authBusy||(restoring&&action!=='restore'))return
+  authBusy=true
+  $('#accountStatus').dataset.t='authWait'
+  $('#accountStatus').textContent=t('authWait')
+  syncControls()
+  post('auth:'+action)
+}
+function showLoginReminder(){
+  if(reminderShown||onlineName||prefs.loginReminder===false||restoring||authBusy||loading)return
+  if(document.querySelector('dialog[open]'))return
+  reminderShown=true
+  neverRemind.checked=false
+  loginPrompt.showModal()
+}
+loginButton.onclick=()=>auth('login')
+logoutButton.onclick=()=>auth('logout')
+profileButton.onclick=()=>{showAccounts();if(!onlineName)auth('login')}
+function dismissLoginReminder(){
+  if(neverRemind.checked){
+    prefs.loginReminder=false
+    reminderSetting.checked=false
+    savePrefs()
+  }
+  loginPrompt.close()
+}
+$('#promptLogin').onclick=()=>{dismissLoginReminder();showAccounts();auth('login')}
+$('#promptLater').onclick=dismissLoginReminder
+loginPrompt.oncancel=event=>{event.preventDefault();dismissLoginReminder()}
+$('#browserLogin').onclick=()=>post('auth:browser')
+function cancelLogin(event){
+  event?.preventDefault()
+  post('auth:cancel')
+  device.close()
+}
+$('#cancelLogin').onclick=device.oncancel=cancelLogin
+function accountReply(data){
+  if(data.account==='code'){
+    $('#deviceCode').textContent=data.code
+    if(!device.open)device.showModal()
+    return
+  }
+  if(device.open)device.close()
+  const wasRestoring=restoring
+  restoring=false
+  authBusy=false
+  onlineName=data.account==='online'?data.name||'':''
+  const state=data.account==='network'?'authNetwork':data.account
+  $('#accountStatus').dataset.t=state
+  $('#accountStatus').textContent=t(state)
+  syncControls()
+  if(wasRestoring)showLoginReminder()
+  if(!document.querySelector('dialog[open]')&&release&&state==='available')offer()
+}
+function request(data){
+  if(loading||authBusy)return
+  loading=true
+  syncControls()
+  $('progress').value=0
+  statusLine.className=''
+  statusLine.dataset.raw=data.action==='init'?'Загрузка версий…':'Подготовка игры…'
+  statusLine.textContent=translate(statusLine.dataset.raw)
+  post(JSON.stringify(data))
+}
+window.chrome.webview.addEventListener('message',({data})=>{
+  if(data.account){accountReply(data);return}
   if(data.update){receiveUpdate(data.update);return}
-  if("wallpaper" in data){receiveWallpaper(data.wallpaper);return}
+  if('wallpaper' in data){receiveWallpaper(data.wallpaper);return}
   if(data.installedId){downloaded.add(data.installedId);render()}
-  if(data.versions) {
-    version.replaceChildren()
-    for(const id of data.versions) version.add(new Option(id,id))
+  if(data.versions){
+    version.replaceChildren(...data.versions.map(id=>new Option(id,id)))
     downloaded=new Set(data.installed)
-    const profile = data.profile
-    if(data.versions.includes(profile.version)) version.value = profile.version
+    const profile=data.profile||{}
+    if(data.versions.includes(profile.version))version.value=profile.version
     selected=installs.find(x=>x.id===profile.instance&&x.version===profile.version)||null
-    ram.value = selected?.ram || defaults[version.value]?.ram || profile.ram || 4096
+    ram.value=selected?.ram||defaults[version.value]?.ram||profile.ram||4096
     ram.oninput()
   }
   statusLine.dataset.raw=data.status
-  statusLine.textContent = translate(data.status)
-  statusLine.className = data.error ? 'error' : ''
-  $('progress').value = data.progress || 0
-  if(data.done) {
-    loading = false
-    $('fieldset').disabled = !version.length
-    button.disabled = !!version.length
-    el("#create").disabled=!version.length
-    render()
-    button.textContent = version.length ? t('play') : t('retry')
-    document.title = 'YellowLauncher — ' + data.status
+  statusLine.textContent=translate(data.status)
+  statusLine.className=data.error?'error':''
+  $('progress').value=data.progress||0
+  if(data.done){
+    loading=false
+    if(data.error&&['authRequired','authFailed','noGame','denied','storage','network'].includes(data.status)){
+      onlineName=''
+      $('#accountStatus').dataset.t=data.status==='network'?'authNetwork':data.status
+      $('#accountStatus').textContent=t($('#accountStatus').dataset.t)
+    }
+    syncControls()
+    if(restoring&&!authBusy)auth('restore')
+    document.title='YellowLauncher — '+statusLine.textContent
   }
 })
-form.onsubmit = event => {
+form.onsubmit=event=>{
   event.preventDefault()
-  if(button.disabled || version.length)return
-  request()
+  if(button.disabled)return
+  if(!version.length){request({action:'init'});return}
+  if(!onlineName){showAccounts();auth('login');return}
+  request({action:'play',version:version.value,ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[version.value])?.width||0,height:(selected||defaults[version.value])?.height||0})
 }
-request()
 
-
 document.addEventListener('contextmenu',e=>e.preventDefault())
 const menu=$('details'), picker=$('#picture')
 let active=null, revision=0, pending=0, timer
@@ -137,7 +219,17 @@ storage(false).catch(()=>null).then(saved=>{
   if(revision)return
   if(saved?.mode==='custom'&&saved.file)apply('custom',saved.file,null,++revision,false)
   else official()
-})
+})
+
 
 
 initLauncher()
+for(const dialog of document.querySelectorAll('dialog')){
+  dialog.addEventListener('close',()=>{
+    if(!reminderShown)showLoginReminder()
+    if(!document.querySelector('dialog[open]')&&release&&!staged&&!checking&&state==='available'&&!authBusy){
+      offer()
+    }
+  })
+}
+request({action:'init'})
