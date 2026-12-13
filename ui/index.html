@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src file: blob:; object-src 'none'">
+<title>YellowLauncher</title><link rel="stylesheet" href="style.css">
+<script defer src="launcher.js"></script><script defer src="app.js"></script></head>
+<body><main><form novalidate>
+
+<header><svg viewBox="0 0 32 32" fill="currentColor"><path d="M1 2h9v6h4v5h4V8h4V2h9v10h-5v5h-5v13H11V17H6v-5H1Z"/></svg>
+<strong>Yellow<span>Launcher</span></strong><nav><button type="button" data-page="play" data-t="play" aria-current="page"></button>
+<button type="button" data-page="installs" data-t="installs"></button>
+<button type="button" data-page="settings" data-t="settings"></button></nav><label class="profile"><span data-t="nick"></span>
+<input id="nick" placeholder="Введите ник" required pattern="[A-Za-z0-9_]{3,16}" maxlength="16" autocomplete="off" spellcheck="false" disabled></label>
+</header>
+<div class="content">
+
+<section><img id="wall" alt="" hidden draggable="false">
+<details><summary data-t="background"></summary><div class="options">
+<button type="button" id="official">Deep Freeze</button>
+<button type="button" id="custom" data-t="custom">Выбрать фото…</button>
+<input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
+</div></details><div id="notice" aria-live="polite"></div><h1>Minecraft<span>Java Edition</span></h1></section>
+<div class="bar">
+<fieldset disabled>
+<label><span data-t="version"></span><span id="chosen"></span><select id="version" required></select></label>
+<label class="memory"><span data-t="memory"></span> <output></output><input id="ram" type="range" min="1024" max="16384" step="512" value="4096"></label>
+</fieldset>
+<button disabled>Играть</button>
+<footer><p role="status">Загрузка версий…</p><progress value="0" max="100"></progress></footer>
+</div></div>
+</form><div id="installs" class="panel" hidden>
+<div class="tools"><label><span data-t="search"></span><input type="search" id="search"></label>
+<label><span data-t="sort"></span><select id="sort"><option value="name" data-t="name"></option><option value="version" data-t="version"></option></select></label>
+<button id="create" class="gold" data-t="create" disabled></button></div>
+<div id="rows"></div></div>
+<div id="settings" class="panel" hidden>
+<nav><button data-sub="general" data-t="general" aria-current="page"></button><button data-sub="about" data-t="about"></button></nav>
+<div id="general">
+<h2 data-t="general"></h2>
+<label><span data-t="language"></span><select id="lang"><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option></select></label>
+<label class="tick"><input type="checkbox" id="large"><span data-t="large"></span></label>
+<label class="tick"><input type="checkbox" id="animate"><span data-t="animate"></span></label>
+<h2 data-t="updates"></h2>
+<label class="tick"><input type="checkbox" id="automatic"><span data-t="automatic"></span></label>
+<label><span data-t="delay"></span><select id="delay"><option value="0" data-t="next"></option><option value="1" data-t="hour"></option><option value="24" data-t="day"></option><option value="168" data-t="week"></option><option value="-1" data-t="customTime"></option></select></label>
+<label id="hoursField" hidden><span data-t="hours"></span><input id="hours" type="number" min="1" max="8760" value="3"></label>
+<div class="actions"><button id="check" data-t="check"></button><button id="back" data-t="rollback" disabled></button></div>
+<p id="updateStatus" role="log"></p>
+</div>
+<div id="about" hidden>
+<h2>YellowLauncher · Windows x64</h2><p id="buildInfo"></p><p id="date"></p>
+<h2 data-t="components"></h2><p>C++20 · WebView2 · HTML / CSS / JavaScript</p>
+<p>nlohmann/json · miniz · MinGW-w64</p>
+
+<h2>GitHub</h2><p>YellowYotu / YellowLauncher</p>
+<button data-link="repo" data-t="releases"></button> <button data-link="issues" data-t="bug"></button>
+</div></div>
+<dialog id="editor"><form id="editForm">
+<h2 id="editTitle"></h2>
+<label><span data-t="name"></span><input id="iname" maxlength="48" required pattern=".*\S.*"></label>
+<label><span data-t="version"></span><select id="iv" required></select></label>
+<label><span data-t="memory"></span> · MB<input id="ir" type="number" min="1024" max="16384" step="512" required></label>
+<label><span data-t="resolution"></span><div class="pair"><input id="iw" type="number" min="320" max="16384" placeholder="Auto"> × <input id="ih" type="number" min="240" max="16384" placeholder="Auto"></div></label>
+<p data-t="isolated"></p>
+<div class="actions"><button type="button" data-close data-t="cancel"></button><button class="gold" data-t="save"></button></div>
+</form></dialog>
+<dialog id="confirm"><h2 id="question"></h2><p id="explain"></p><div class="actions"><button data-close data-t="cancel"></button><button class="gold" id="yes"></button></div></dialog>
+<dialog id="upgrade"><h2 data-t="available"></h2><b id="target"></b><p id="notes"></p><p id="when"></p>
+<div class="actions"><button id="later" data-t="later"></button><button id="now" class="gold" data-t="now"></button></div></dialog></main></body></html>

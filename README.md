@@ -21,7 +21,18 @@ Open Installations to find downloaded versions or create a named profile with it
 
 By default, the launcher asks before updating. You can postpone the reminder or enable background downloads and install updates on exit. After an update, you can roll back to the previous local build.
 
-While this repository is private, each user needs repository access. For in-app updates, create a Windows Generic Credential named YellowLauncher:GitHub with your GitHub username and a fine-grained personal access token restricted to this repository with read-only Contents access. Never share your token.
+Public releases are available without a GitHub account or token.
+
+## Build from source
+
+Use Windows x64 with CMake 3.22 or later, Ninja, and a 64-bit MinGW-w64 toolchain with C++20 support. Add the toolchain and Ninja to PATH. The required WebView2 SDK files, miniz and nlohmann/json are included in the vendor directory.
+
+```powershell
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYELLOW_BUILD=2
+cmake --build build --target package
+```
+
+Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v1.0-b2-win64.zip`. Keep the UI directory and DLLs with the executable. The WebView2 Runtime must be installed on the target PC.
 
 ## Scope
 

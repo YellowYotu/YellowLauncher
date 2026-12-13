@@ -1,0 +1,8 @@
+/build*/
+/cmake-build-*/
+.idea/
+.vs/
+.env*
+*.log
+*.zip
+*.exe

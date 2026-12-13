@@ -1,0 +1,255 @@
+'use strict'
+const words={
+customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
+play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
+nick:'Ник игрока|Нік гравця|Player name',version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
+background:'Фон|Тло|Background',custom:'Выбрать фото…|Вибрати фото…|Choose image…',
+general:'Общие|Загальні|General',about:'О программе|Про програму|About',language:'Язык|Мова|Language',
+large:'Увеличить текст|Збільшити текст|Larger text',animate:'Плавные переходы|Плавні переходи|Page transitions',
+updates:'Обновления|Оновлення|Updates',automatic:'Скачивать в фоне и устанавливать при выходе|Завантажувати у фоні й встановлювати при виході|Download in background and install on exit',
+delay:'Напоминать позже|Нагадувати пізніше|Remind me later',next:'При следующем запуске|При наступному запуску|Next launch',
+hour:'Через час|Через годину|In one hour',day:'Через сутки|Через добу|In 24 hours',week:'Через неделю|Через тиждень|In one week',
+check:'Проверить обновления|Перевірити оновлення|Check for updates',rollback:'Откатить сборку|Повернути збірку|Roll back',
+components:'Компоненты|Компоненти|Components',downloaded:'Скачано|Завантажено|Downloaded',
+
+releases:'Релизы|Випуски|Releases',bug:'Сообщить об ошибке|Повідомити про помилку|Report a bug',
+search:'Поиск|Пошук|Search',sort:'Сортировка|Сортування|Sort by',name:'Название|Назва|Name',create:'Новая установка|Нове встановлення|New installation',
+edit:'Изменить|Змінити|Edit',duplicate:'Дублировать|Дублювати|Duplicate',remove:'Удалить|Видалити|Delete',folder:'Открыть папку|Відкрити теку|Open folder',
+isolated:'У установки своя папка миров. Копируются только настройки.|Окрема тека світів. Копіюються лише налаштування.|Separate saves folder. Duplicating copies settings only.',
+keep:'Миры и файлы останутся на диске.|Світи й файли залишаться на диску.|Worlds and files will stay on disk.',
+cancel:'Отмена|Скасувати|Cancel',save:'Сохранить|Зберегти|Save',resolution:'Разрешение окна|Роздільність вікна|Window size',
+latest:'Последний релиз|Останній випуск|Latest release',empty:'Ничего не найдено|Нічого не знайдено|No results',
+available:'Доступно обновление|Доступне оновлення|Update available',later:'Обновить позже|Оновити пізніше|Update later',now:'Обновить сейчас|Оновити зараз|Update now',
+checking:'Проверка GitHub…|Перевірка GitHub…|Checking GitHub…',loading:'Загрузка и проверка…|Завантаження та перевірка…|Downloading and verifying…',
+current:'Новых сборок нет|Нових збірок немає|Up to date',build:'Сборка|Збірка|Build',dawn:'Рассвет|Світанок|Dawn',
+access:'Нет доступа к GitHub. Проверьте права на репозиторий и запись YellowLauncher:GitHub в Windows.|Немає доступу до GitHub. Перевірте права та запис YellowLauncher:GitHub у Windows.|GitHub access denied. Check repository permissions and the YellowLauncher:GitHub Windows credential.',
+network:'GitHub недоступен|GitHub недоступний|GitHub unavailable',invalid:'Не удалось проверить или сохранить сборку|Не вдалося перевірити або зберегти збірку|Could not verify or save the build',
+staged:'Установка при выходе из лаунчера|Встановлення при виході|Will install on exit',
+revert:'Лаунчер перезапустится. Автообновление отключится.|Лаунчер перезапуститься. Автооновлення вимкнеться.|The launcher will restart. Automatic updates will be disabled.',
+retry:'Повторить|Повторити|Retry',gb:'ГБ|ГБ|GB',badnick:'Ник · 3–16 латинских букв, цифр или _|Нік · 3–16 латинських літер, цифр або _|Name · 3–16 letters A–Z, digits or _',
+'Готов к игре':'Готов к игре|Готово до гри|Ready to play','Игра закрыта':'Игра закрыта|Гру закрито|Game closed',
+'Загрузка версий…':'Загрузка версий…|Завантаження версій…|Loading versions…','Подготовка игры…':'Подготовка игры…|Підготовка гри…|Preparing game…',
+'Проверка версии':'Проверка версии|Перевірка версії|Checking version','Клиент и библиотеки':'Клиент и библиотеки|Клієнт і бібліотеки|Client and libraries',
+'Ресурсы':'Ресурсы|Ресурси|Assets','Minecraft запущен':'Minecraft запущен|Minecraft запущено|Minecraft running',
+'Загрузка Deep Freeze…':'Загрузка Deep Freeze…|Завантаження Deep Freeze…|Loading Deep Freeze…',
+'Не удалось открыть изображение':'Не удалось открыть изображение|Не вдалося відкрити зображення|Cannot open image',
+'Выберите JPG, PNG или WebP':'Выберите JPG, PNG или WebP|Виберіть JPG, PNG або WebP|Choose JPG, PNG or WebP',
+'Фон не удалось сохранить':'Фон не удалось сохранить|Не вдалося зберегти тло|Unable to save wallpaper',
+'Deep Freeze недоступен. Попробуйте позже.':'Deep Freeze недоступен. Попробуйте позже.|Deep Freeze недоступний. Спробуйте пізніше.|Deep Freeze unavailable. Try again later.'
+}
+const el=s=>document.querySelector(s)
+const all=s=>document.querySelectorAll(s)
+const post=s=>window.chrome.webview.postMessage(s)
+const prefs=JSON.parse(localStorage.preferences||'{}')
+const savePrefs=()=>localStorage.preferences=JSON.stringify(prefs)
+const t=key=>words[key]?.split('|')[['ru','uk','en'].indexOf(prefs.lang||'ru')]||key
+function translate(text){
+  for(const key of Object.keys(words))if(text===key||text.startsWith(key+' '))return t(key)+text.slice(key.length)
+  return text
+}
+let downloaded=new Set()
+const defaults=JSON.parse(localStorage.versionSettings||'{}')
+let installs=JSON.parse(localStorage.installs||'[]'),selected=null,editing=null
+let release,previous,meta,state='',checking=false,staged=false
+const desc=x=>x.version+' · '+t('build')+' '+x.build
+function showChosen(){el('#chosen').textContent=selected?' · '+selected.name:''}
+function go(page){
+  showChosen()
+  menu.open=false
+  for(const b of all('[data-page]'))b.setAttribute('aria-current',page===b.dataset.page?'page':'false')
+  el('.content').hidden=page!=='play'
+  for(const node of all('.panel'))node.hidden=node.id!==page
+  if(page==='installs')render()
+}
+function confirmAction(label,msg,fn){
+  el('#question').textContent=label+'?'
+  el('#explain').textContent=msg
+  el('#yes').textContent=label
+  el('#yes').onclick=()=>{el('#confirm').close();fn()}
+  el('#confirm').showModal()
+}
+function edit(item){
+  editing=item
+  const fixed=!!item&&!item.id
+  el('#iname').readOnly=fixed
+  el('#iv').disabled=fixed
+  el('#editTitle').textContent=t(item?'edit':'create')
+  el('#iname').value=item?.name||''
+  el('#iv').replaceChildren(...[...version.options].map(o=>o.cloneNode(true)))
+  el('#iv').value=item?.version||version.value
+  el('#ir').value=item?.ram||ram.value
+  el('#iw').value=item?.width||''
+  el('#ih').value=item?.height||''
+  el('#iw').oninput();el('#ih').oninput()
+  el('#editor').showModal()
+}
+function persist(){
+  localStorage.installs=JSON.stringify(installs)
+  render()
+}
+function render(){
+  showChosen()
+  const rows=el('#rows')
+  rows.replaceChildren()
+  if(!version.length)return
+  const latest=version.options[0].value
+  const list=[...new Set([latest,...downloaded])].map(id=>({
+    name:id===latest?t('latest'):'Minecraft '+id,version:id,
+    ram:version.value===id&&!selected?+ram.value:4096,...defaults[id]
+  })).concat(installs)
+  const sort=el('#sort').value
+  list.sort((a,b)=>a[sort].localeCompare(b[sort],undefined,{numeric:true}))
+  for(const x of list){
+    if(!(x.name+' '+x.version).toLowerCase().includes(el('#search').value.toLowerCase()))continue
+    const row=document.createElement('div')
+    row.className='row'
+    const label=document.createElement('div')
+    label.textContent=x.name
+    const sub=document.createElement('small')
+    sub.textContent=x.version+'  ·  '+x.ram/1024+' '+t('gb')
+    if(downloaded.has(x.version))sub.textContent+=' · '+t('downloaded')
+    label.append(sub);row.append(label)
+    function action(key,fn,group=row){
+      const b=document.createElement('button')
+      b.textContent=t(key);b.onclick=fn;b.disabled=button.disabled
+      group.append(b);return b
+    }
+    action('play',()=>{
+      if(button.disabled)return
+      selected=x.id?x:null
+      version.value=x.version;ram.value=x.ram;ram.oninput()
+      go('play');form.requestSubmit()
+    }).className='gold'
+    action('settings',()=>edit(x))
+    action('folder',()=>post(JSON.stringify({action:'folder',instance:x.id||''})))
+    if(x.id){
+      const more=document.createElement('div')
+      more.className='more';more.hidden=true
+      action('…',()=>{const open=more.hidden;all('.more').forEach(m=>m.hidden=true);more.hidden=!open})
+      action('edit',()=>edit(x),more)
+      action('duplicate',()=>{installs.push({...x,id:crypto.randomUUID(),name:x.name+' (2)'});persist()},more)
+      action('remove',()=>confirmAction(t('remove'),x.name+' · '+t('keep'),()=>{
+        if(selected?.id===x.id)selected=null
+        installs=installs.filter(i=>i.id!==x.id);persist()
+      }),more)
+      row.append(more)
+    }
+    rows.append(row)
+  }
+  if(!rows.childElementCount)rows.textContent=t('empty')
+}
+function updateStatus(){
+  el('#updateStatus').textContent=t(state)+(release&&['available','staged'].includes(state)?' · '+desc(release):'')
+  el('#check').disabled=checking||staged
+  el('#back').disabled=!previous||checking||staged
+  el('#back').textContent=t('rollback')+(previous?' · '+desc(previous):'')
+  if(meta){
+    el('#buildInfo').textContent=desc(meta)+' · '+(meta.name==='Dawn'?t('dawn'):meta.name)
+    el('#date').textContent=new Date(meta.date).toLocaleString(document.documentElement.lang)
+  }
+}
+function setLanguage(){
+  document.documentElement.lang=prefs.lang||'ru'
+  all('[data-t]').forEach(n=>n.textContent=t(n.dataset.t))
+  nick.placeholder=t('nick')
+  button.textContent=t(version.length||button.disabled?'play':'retry')
+  statusLine.textContent=translate(statusLine.dataset.raw||'Загрузка версий…')
+  ram.oninput();updateStatus();render()
+}
+let manual=false,snoozed=0
+function command(action){
+  checking=true;state=action==='check'?'checking':'loading'
+  updateStatus();post('update:'+action)
+}
+function check(forced=false){
+  if(checking||staged)return
+  manual=forced;command('check')
+}
+function offer(){
+  if(!release||staged||checking||el('#upgrade').open)return
+  if(!manual&&(prefs.skip===release.build||snoozed===release.build||
+      (prefs.defer===release.build&&prefs.until>Date.now())))return
+  if(!manual&&prefs.automatic){command('stage');return}
+  el('#target').textContent='YellowLauncher '+desc(release)
+  el('#notes').textContent=release.notes
+  el('#when').textContent=t('delay')+' · '+el('#delay').selectedOptions[0].text
+  el('#upgrade').showModal()
+}
+function receiveUpdate(data){
+  if(data.state==='info'){
+    meta=data.meta;previous=data.previous;updateStatus();check();return
+  }
+  state=data.state;checking=false
+  if(state==='available'){release=data.release;offer()}
+  else if(state==='staged')staged=true
+  else if(state==='current')release=null
+  updateStatus()
+  if(['invalid','access','network'].includes(state)&&manual&&!el('.content').hidden)notice(t(state))
+  manual=false
+}
+function later(){
+  const hours=+el('#delay').value===-1?+el('#hours').value:+el('#delay').value
+  snoozed=hours?0:release.build
+  prefs.defer=release.build;prefs.until=hours?Date.now()+hours*3600000:0
+  savePrefs();el('#upgrade').close()
+}
+function initLauncher(){
+  for(const b of all('[data-page]'))b.onclick=()=>go(b.dataset.page)
+  for(const b of all('[data-sub]'))b.onclick=()=>{
+    for(const tab of all('[data-sub]')){
+      el('#'+tab.dataset.sub).hidden=tab!==b
+      tab.setAttribute('aria-current',tab===b?'page':'false')
+    }
+  }
+  for(const b of all('[data-close]'))b.onclick=()=>b.closest('dialog').close()
+  for(const b of all('[data-link]'))b.onclick=()=>post('link:'+b.dataset.link)
+  for(const key of ['lang','large','animate','automatic','delay']){
+    const input=el('#'+key),prop=input.type==='checkbox'?'checked':'value'
+    input[prop]=prefs[key]??input[prop]
+    input.onchange=()=>{
+      prefs[key]=input[prop];savePrefs()
+      if(key==='lang')setLanguage()
+      if(key==='large'||key==='animate')document.body.classList.toggle(key,input.checked)
+      if(key==='automatic'&&input.checked){delete prefs.skip;savePrefs();check()}
+    }
+    if(input.checked&&key!=='automatic')document.body.classList.add(key)
+  }
+  el('#create').onclick=()=>edit(null)
+  el('#search').oninput=el('#sort').onchange=render
+  document.addEventListener('click',e=>{if(!e.target.closest('.row'))all('.more').forEach(m=>m.hidden=true)})
+  el('#iw').oninput=()=>el('#ih').required=!!el('#iw').value
+  el('#ih').oninput=()=>el('#iw').required=!!el('#ih').value
+  el('#editForm').onsubmit=e=>{
+    e.preventDefault()
+    const item={id:editing?.id||crypto.randomUUID(),name:el('#iname').value.trim(),version:el('#iv').value,
+      ram:+el('#ir').value,width:+el('#iw').value,height:+el('#ih').value}
+    if(editing&&!editing.id){
+      defaults[item.version]={ram:item.ram,width:item.width,height:item.height}
+      localStorage.versionSettings=JSON.stringify(defaults)
+      selected=null;version.value=item.version;ram.value=item.ram;ram.oninput()
+    }else if(editing){Object.assign(editing,item);if(selected===editing){version.value=item.version;ram.value=item.ram;ram.oninput()}}else installs.push(item)
+    el('#editor').close();persist()
+  }
+  el('#check').onclick=()=>check(true)
+  el('#later').onclick=later
+  el('#upgrade').oncancel=e=>{e.preventDefault();later()}
+  el('#now').onclick=()=>{el('#upgrade').close();manual=true;command('install');notice(t('loading'))}
+  el('#back').onclick=()=>confirmAction(t('rollback'),t('revert'),()=>{
+    prefs.automatic=false;prefs.skip=meta.build;savePrefs()
+    el('#automatic').checked=false;command('rollback')
+  })
+  el('#hours').value=prefs.hours||3
+  el('#hours').onchange=()=>{
+    prefs.hours=Math.max(1,Math.min(8760,Math.round(+el('#hours').value)))
+    el('#hours').value=prefs.hours;savePrefs()
+  }
+  el('#hoursField').hidden=el('#delay').value!=='-1'
+  el('#delay').addEventListener('change',()=>el('#hoursField').hidden=el('#delay').value!=='-1')
+  version.onchange=()=>{selected=null;ram.value=defaults[version.value]?.ram||4096;ram.oninput();showChosen()}
+  setLanguage()
+  post('update:info')
+  setInterval(()=>{if(release&&prefs.until&&Date.now()>=prefs.until&&prefs.defer===release.build){
+    prefs.until=0;savePrefs();check()
+  }},15000)
+  setInterval(()=>{if(!el('#upgrade').open)check()},3600000)
+}
