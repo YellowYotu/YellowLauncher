@@ -12,6 +12,7 @@
 using J=nlohmann::json;
 namespace updates {
 namespace {
+constexpr int minimumLicensedBuild=3;
 const char* files[]={"YellowLauncher.exe","libgcc_s_seh-1.dll","libstdc++-6.dll","libwinpthread-1.dll",
  "WebView2Loader.dll","build.json","ui/index.html","ui/style.css","ui/app.js","ui/launcher.js"};
 fs::path directory(){
@@ -113,7 +114,7 @@ J latest(int build){
         if(ver.find_first_not_of("0123456789.")!=string::npos||number.empty()||number.size()>9||
            number.find_first_not_of("0123456789")!=string::npos)continue;
         int next=std::stoi(number);
-        if(next<=build)continue;
+        if(next<minimumLicensedBuild||next<=build)continue;
         for(auto& a:r.at("assets")){
             if(a.at("name")!="YellowLauncher-"+tag+"-win64.zip")continue;
             string digest=a.at("digest");
@@ -166,6 +167,7 @@ fs::path previous(const fs::path& store){
     require(!key.empty()&&key.find_first_not_of("0123456789-")==string::npos);
     auto dir=store/key/"backup";
     require(hashes(dir)==J::parse(read(dir.parent_path()/"backup.json")));
+    require(info(dir).at("build").get<int>()>=minimumLicensedBuild);
     return dir;
 }
 void prepare(const fs::path& transaction){
@@ -179,6 +181,7 @@ void replaceBuild(const fs::path& app,const fs::path& tx){
     auto backup=tx/"backup",stage=tx/"stage";
     require(hashes(backup)==J::parse(read(tx/"backup.json"))&&hashes(app)==hashes(backup));
     require(hashes(stage)==J::parse(read(tx/"stage.json")));
+    require(info(stage).at("build").get<int>()>=minimumLicensedBuild);
     try{
         copySet(stage,app);
         require(hashes(stage)==hashes(app));
