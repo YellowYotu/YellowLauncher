@@ -2,11 +2,17 @@
 
 A lightweight launcher for Minecraft Java Edition on Windows x64. Manage vanilla installations and choose a wallpaper. Game launch is temporarily disabled pending Microsoft account authentication and game ownership verification.
 
-[Download the latest release](https://github.com/YellowYotu/YellowLauncher/releases/latest)
+## Development status
+
+Microsoft sign-in and ownership verification are being prepared in the local development version. Mojang AppID review has been requested. The current public source revision disables gameplay pending integration; no public build is recommended for use at this time.
+
+Build 2 and earlier are obsolete: they included an unauthenticated gameplay mode. Do not download, use or redistribute these builds. The next supported release will require verified Minecraft Java Edition ownership and Microsoft authentication.
+
+[Privacy Policy](PRIVACY.md) · [Terms of Use](TERMS.md)
 
 ## Getting started
 
-1. Download the Windows ZIP attached to the release.
+1. When a supported release is available, download its Windows ZIP.
 2. Extract the entire archive to a writable folder. Keep the DLLs and the UI folder alongside YellowLauncher.exe.
 3. Run YellowLauncher.exe.
 4. Choose a version and memory limit. Play is disabled until Microsoft sign-in and game ownership verification are implemented.
