@@ -14,7 +14,40 @@ namespace updates {
 namespace {
 constexpr int minimumLicensedBuild=3;
 const char* files[]={"YellowLauncher.exe","libgcc_s_seh-1.dll","libstdc++-6.dll","libwinpthread-1.dll",
- "WebView2Loader.dll","build.json","ui/index.html","ui/style.css","ui/app.js","ui/launcher.js"};
+ "WebView2Loader.dll","build.json","ui/index.html","ui/style.css","ui/app.js","ui/launcher.js",
+ "ui/packs.js",
+ "ui/home.js",
+ "ui/walls.js",
+ "ui/minecraft.png",
+ "ui/edition.png",
+ "ui/fabric.png",
+ "ui/neoforge.png",
+ "ui/quilt.png",
+ "ui/forge.png",
+ "ui/grass.svg",
+ "ui/image.svg",
+ "ui/settings.svg",
+ "ui/user.svg",
+ "ui/walls/3.png",
+ "ui/walls/4.png",
+ "ui/walls/5.png",
+ "ui/walls/6.png",
+ "ui/walls/7.png",
+ "ui/walls/8.png",
+ "ui/walls/9.png",
+ "ui/walls/10.png",
+ "ui/walls/11.png",
+ "ui/walls/12.png",
+ "ui/walls/13.png",
+ "ui/walls/14.png",
+ "ui/walls/15.png",
+ "ui/walls/16.png",
+ "ui/walls/17.png",
+ "ui/walls/18.png",
+ "ui/walls/19.png",
+ "ui/walls/20.png",
+ "ui/walls/21.png",
+ "ui/walls/23.png"};
 fs::path directory(){
     wchar_t path[32768];
     GetModuleFileNameW(nullptr,path,32768);

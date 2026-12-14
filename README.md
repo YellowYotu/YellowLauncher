@@ -42,12 +42,12 @@ Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v1.0-b2-win64.zi
 
 ## Scope
 
-YellowLauncher supports stable vanilla releases from 1.19 onward. Game launch is temporarily unavailable. Microsoft authentication and game ownership verification are not implemented in this revision.
+YellowLauncher lists the full official Mojang version catalog, with optional snapshot, beta and alpha filters. Launching requires Microsoft authentication and Minecraft Java Edition ownership verification. Modern launch profiles are supported experimentally; older profiles requiring legacy arguments or native library extraction are listed but cannot yet be launched.
 
 YellowLauncher is an independent project and is not affiliated with Mojang or Microsoft.
 
-## Experimental Fabric support (development branch)
+## Experimental mod loader support (development branch)
 
-Create a named installation, select a supported Minecraft version (1.19 or later) and choose Fabric. At first authenticated launch, YellowLauncher intersects the Prism Metadata API Fabric release index with the official Fabric compatibility API, selects the newest stable compatible loader, and pins it in the installation's local yellow-loader.json. Game files remain downloaded from Mojang; Fabric profiles and libraries come from the official Fabric API and Maven repositories. Library downloads are checked against their SHA-1 sidecars. No Prism account or API key is used.
+The installation editor filters Minecraft versions using the official Fabric and Quilt game catalogs and the exact Minecraft requirements in the Prism Forge, NeoForge and LiteLoader indexes. Loader catalogs are refreshed on initialization and cached locally. Fabric and Quilt resolve a compatible stable loader through the official profile APIs and the Prism release index. Forge and NeoForge resolve a matching Prism profile, preferring the newest release, or the newest published prerelease when no release exists. The chosen version is pinned in the installation's yellow-loader.json. Modern Forge and NeoForge profiles use ForgeWrapper from the Prism metadata and the official installer and libraries; no separate installer button is required. Artifacts use SHA-1 verification and pinned Prism profiles use SHA-256.
 
-This is experimental source code, not a tested public release. Forge, NeoForge, Quilt and legacy versions are not yet implemented. The existing Microsoft authentication and ownership gate remains mandatory. See [Prism Metadata API](https://meta.prismlauncher.org/v1/index.json) and [Fabric Meta](https://github.com/FabricMC/fabric-meta).
+This is experimental source code, not a tested public release. LiteLoader is catalog-only until legacy game support is implemented. Older Minecraft profiles requiring native extraction or legacy arguments remain unsupported, and no support for third-party loaders outside this catalog is implied. Microsoft authentication and Minecraft ownership verification remain mandatory. See [Prism Metadata API](https://meta.prismlauncher.org/v1/index.json), [Fabric Meta](https://github.com/FabricMC/fabric-meta), [Quilt Meta](https://github.com/QuiltMC/quilt-meta) and [ForgeWrapper](https://github.com/ZekerZhayard/ForgeWrapper).
