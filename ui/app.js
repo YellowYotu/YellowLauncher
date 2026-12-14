@@ -7,7 +7,7 @@ ram.oninput = () => {
   $('output').value = Number(ram.value)/1024 + ' ' + t('gb')
 }
 ram.oninput()
-let onlineName='', loading=false, restoring=true, authBusy=false, reminderShown=false
+let onlineName='', offlineAccount=false, loading=false, restoring=true, authBusy=false, reminderShown=false
 const loginButton=$('#signIn'), logoutButton=$('#signOut'), device=$('#device')
 const loginPrompt=$('#loginPrompt'), profileButton=$('#profileButton'), reminderSetting=$('#loginReminder')
 const neverRemind=$('#promptNever')
@@ -22,13 +22,13 @@ function syncControls(){
   $('#create').disabled=busy||!version.length
   button.disabled=busy
   loginButton.disabled=logoutButton.disabled=profileButton.disabled=busy
-  loginButton.hidden=!!onlineName
+  loginButton.hidden=!!onlineName&&!offlineAccount
   logoutButton.hidden=!onlineName
   refreshAccountLabels()
   render()
 }
 function refreshAccountLabels(){
-  profileButton.textContent=onlineName||t('accounts')
+  profileButton.textContent=onlineName?(onlineName+(offlineAccount?' (Offline)':'')):t('accounts')
   button.classList.toggle('login',!onlineName&&!!version.length)
   button.textContent=t(!version.length?'retry':onlineName?'play':'signIn')
 }
@@ -82,7 +82,8 @@ function accountReply(data){
   const wasRestoring=restoring
   restoring=false
   authBusy=false
-  onlineName=data.account==='online'?data.name||'':''
+  offlineAccount=data.account==='offline'
+  onlineName=(data.account==='online'||offlineAccount)?data.name||'':''
   const state=data.account==='network'?'authNetwork':data.account
   $('#accountStatus').dataset.t=state
   $('#accountStatus').textContent=t(state)
@@ -134,6 +135,7 @@ window.chrome.webview.addEventListener('message',({data})=>{
     loading=false
     if(data.error&&['authRequired','authFailed','noGame','denied','storage','network'].includes(data.status)){
       onlineName=''
+      offlineAccount=false
       $('#accountStatus').dataset.t=data.status==='network'?'authNetwork':data.status
       $('#accountStatus').textContent=t($('#accountStatus').dataset.t)
     }

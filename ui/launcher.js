@@ -14,6 +14,7 @@ const words={
   loginReminder:'Напоминать о входе при запуске|Нагадувати про вхід під час запуску|Remind me to sign in on startup',
   authRequired:'Для игры войдите через Microsoft.|Для гри потрібно ввійти через Microsoft.|Microsoft sign-in is required to play.',
   online:'Вход выполнен|Вхід виконано|Signed in',
+  offline:'Офлайн: ранее подтверждённая лицензия|Офлайн: раніше підтверджена ліцензія|Offline: previously verified license',
   signIn:'Войти через Microsoft|Увійти через Microsoft|Sign in with Microsoft',
   signOut:'Выйти|Вийти|Sign out',
   authConfig:'Вход недоступен. Проверьте настройки Microsoft Entra.|Не вдалося почати вхід. Перевірте Client ID і дозволи застосунку.|Unable to start sign-in. Check the Client ID and application permissions.',

@@ -262,6 +262,10 @@ void command(const string& action,Send send){
         if(action=="info"){
             out={{"state","info"},{"meta",meta}};
             try{auto prev=info(previous(cache));out["previous"]=prev;}catch(...){}
+        }else if(action=="check"){
+            out={{"state","current"},{"release",nullptr}};
+        }else if(action=="stage"||action=="install"||action=="rollback"){
+            out={{"state","invalid"}};
         }else if(!pending.empty()){
             if(action=="install")restarting=true;
             out={{"state","staged"}};

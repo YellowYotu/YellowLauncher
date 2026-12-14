@@ -23,19 +23,45 @@ string client(){
     return std::regex_match(id,std::regex("[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"))?id:"";
 }
 wstring key(){return L"YellowLauncher:Microsoft:"+wide(client());}
-string stored(){
+string readCredential(const wstring& name){
     PCREDENTIALW c=nullptr;
-    if(!CredReadW(key().c_str(),CRED_TYPE_GENERIC,0,&c))return {};
+    if(!CredReadW(name.c_str(),CRED_TYPE_GENERIC,0,&c))return {};
     string refresh((char*)c->CredentialBlob,c->CredentialBlobSize);
     CredFree(c);
     return refresh;
 }
-void save(string refresh){
-    auto name=key();
+string stored(){return readCredential(key());}
+void writeCredential(wstring name,const string& refresh){
     CREDENTIALW c{};
     c.Type=CRED_TYPE_GENERIC;c.TargetName=name.data();c.Persist=CRED_PERSIST_LOCAL_MACHINE;
     c.CredentialBlob=(BYTE*)refresh.data();c.CredentialBlobSize=(DWORD)refresh.size();
     if(refresh.empty()||!CredWriteW(&c,0))throw std::runtime_error("storage");
+}
+void save(const string& refresh){writeCredential(key(),refresh);}
+wstring offlineKey(){return key()+L":Offline";}
+void forgetOffline(){
+    if(!CredDeleteW(offlineKey().c_str(),CRED_TYPE_GENERIC,0)&&GetLastError()!=ERROR_NOT_FOUND){
+        throw std::runtime_error("storage");
+    }
+}
+int64_t unixNow(){
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count();
+}
+void saveOffline(const Session& session){
+    writeCredential(offlineKey(),J{{"name",session.name},{"id",session.id},{"until",unixNow()+30*24*60*60}}.dump());
+}
+Session offlineSession(){
+    if(stored().empty())throw std::runtime_error("authRequired");
+    const auto cached=readCredential(offlineKey());
+    if(cached.empty())throw std::runtime_error("authRequired");
+    const auto profile=J::parse(cached);
+    const auto until=profile.at("until").get<int64_t>();
+    if(until<=unixNow()||until>unixNow()+30*24*60*60)throw std::runtime_error("authRequired");
+    Session result{profile.at("name"),profile.at("id"),"0","0",client(),true};
+    if(!std::regex_match(result.name,std::regex("[a-zA-Z0-9_]{3,16}"))||!std::regex_match(result.id,std::regex("[a-fA-F0-9]{32}"))){
+        throw std::runtime_error("authRequired");
+    }
+    return result;
 }
 string encode(const string& s){
     string out;
@@ -106,6 +132,7 @@ void exchange(const J& ms){
     if(ms.contains("refresh_token")){
         save(ms.at("refresh_token"));
     }
+    saveOffline(next);
     active=next;
     expires=Clock::now()+std::chrono::seconds(mc.value("expires_in",3600)-120);
 }
@@ -139,12 +166,25 @@ Session current(){
     if(active.token.empty()){
         throw std::runtime_error("authRequired");
     }
+    if(active.offline){
+        active=offlineSession();
+        return active;
+    }
     if(Clock::now()>=expires){
         try{
             cancelled=false;
             refresh();
+        }catch(const std::runtime_error& e){
+            active={};
+            if(string(e.what())=="network"){
+                active=offlineSession();
+                return active;
+            }
+            forgetOffline();
+            throw;
         }catch(...){
             active={};
+            forgetOffline();
             throw;
         }
     }
@@ -160,21 +200,31 @@ void command(const string& action,Send send){
     try{
         if(client().empty())status="authConfig";
         else if(action=="logout"){
+            forgetOffline();
             if(!CredDeleteW(key().c_str(),CRED_TYPE_GENERIC,0)&&GetLastError()!=ERROR_NOT_FOUND)
                 throw std::runtime_error("storage");
             active={};
         }else if(action=="login"){
             active={};
+            forgetOffline();
             login(send);
         }else if(action=="restore"&&!stored().empty()){
             active={};
             refresh();
         }
-        if(!active.token.empty())status="online";
+        if(!active.token.empty())status=active.offline?"offline":"online";
     }catch(const std::runtime_error& e){
         active={};
         status=e.what();
-        if(status!="network"&&status!="storage"&&status!="noGame"&&status!="authConfig"&&status!="denied"&&!status.starts_with("HTTP 403: ")){
+        if(action=="restore"&&status=="network"){
+            try{
+                active=offlineSession();
+                status="offline";
+            }catch(...){}
+        }else if(action=="restore"){
+            try{forgetOffline();}catch(...){}
+        }
+        if(status!="offline"&&status!="network"&&status!="storage"&&status!="noGame"&&status!="authConfig"&&status!="denied"&&!status.starts_with("HTTP 403: ")){
             status="authFailed";
         }
     }catch(...){active={};status="authFailed";}
