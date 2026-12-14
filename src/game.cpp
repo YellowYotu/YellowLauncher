@@ -1,5 +1,8 @@
 #include "account.h"
 #include <set>
+#include <algorithm>
+#include <map>
+#include <vector>
 #include "game.h"
 #include <windows.h>
 #include <winhttp.h>
@@ -63,7 +66,7 @@ bool valid(const File& f){
     std::ifstream in(f.path,std::ios::binary);
     return in&&!f.sha.empty()&&digest(in)==f.sha;
 }
-void download(const File& f){
+void download(const File& f,bool json=true){
     if(valid(f))return;
     fs::create_directories(f.path.parent_path());
     auto url=wide(f.url);
@@ -88,7 +91,7 @@ void download(const File& f){
     out.close();
     if(!out)throw runtime_error("Ошибка записи на диск");
     if(!f.sha.empty()&&!valid({tmp,f.url,f.sha}))throw runtime_error("Не совпадает SHA-1 · "+utf(f.path.filename()));
-    if(f.sha.empty())if(!J::accept(std::ifstream(tmp)))throw runtime_error("Некорректный манифест");
+    if(f.sha.empty()&&json&&!J::accept(std::ifstream(tmp)))throw runtime_error("Некорректный манифест");
     fs::rename(tmp,f.path);
 }
 J read(const fs::path& p){return J::parse(std::ifstream(p));}
@@ -105,6 +108,125 @@ J releases(bool refresh){
         if(v.at("id")=="1.19")break;
     }
     return result;
+}
+constexpr char prismBase[]="https://meta.prismlauncher.org/v1/";
+constexpr char fabricUid[]="net.fabricmc.fabric-loader";
+bool safePart(const string& value){
+    return !value.empty()&&value!="."&&value!=".."&&value.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789._+-")==string::npos;
+}
+std::vector<string> coordinate(const string& name){
+    std::vector<string> parts;
+    size_t start=0;
+    while(true){
+        size_t end=name.find(':',start);
+        parts.push_back(name.substr(start,end==string::npos?end:end-start));
+        if(end==string::npos){break;}
+        start=end+1;
+    }
+    if((parts.size()!=3&&parts.size()!=4)||!std::all_of(parts.begin(),parts.end(),safePart)){
+        throw runtime_error("Invalid Maven coordinate");
+    }
+    return parts;
+}
+string libraryKey(const string& name){
+    auto parts=coordinate(name);
+    return parts[0]+":"+parts[1]+(parts.size()==4?":"+parts[3]:"");
+}
+bool sha1Text(const string& value){
+    return value.size()==40&&value.find_first_not_of("0123456789abcdef")==string::npos;
+}
+File mavenFile(const J& lib){
+    auto parts=coordinate(lib.at("name").get<string>());
+    string group=parts[0];
+    if(group.front()=='.'||group.back()=='.'||group.find("..")!=string::npos){
+        throw runtime_error("Invalid Maven group");
+    }
+    std::replace(group.begin(),group.end(),'.','/');
+    string path=group+"/"+parts[1]+"/"+parts[2]+"/"+parts[1]+"-"+parts[2]+(parts.size()==4?"-"+parts[3]:"")+".jar";
+    string repository=lib.value("url",string("https://libraries.minecraft.net/"));
+    if(repository!="https://maven.fabricmc.net/"&&repository!="https://libraries.minecraft.net/"&&repository!="https://repo.maven.apache.org/maven2/"){
+        throw runtime_error("Untrusted Fabric library repository");
+    }
+    auto local=home()/"libraries"/path;
+    auto checksum=fs::path(local.wstring()+L".sha1");
+    string hash;
+    if(fs::exists(checksum)){
+        std::ifstream(checksum)>>hash;
+    }
+    if(!sha1Text(hash)){
+        download({checksum,repository+path+".sha1",""},false);
+        std::ifstream(checksum)>>hash;
+    }
+    if(!sha1Text(hash)){
+        throw runtime_error("Invalid Maven SHA-1");
+    }
+    return {local,repository+path,hash};
+}
+string latestFabric(const string& minecraft){
+    if(!safePart(minecraft)){throw runtime_error("Invalid Minecraft version");}
+    auto cache=home()/"metadata";
+    auto prism=metadata({cache/"prism"/"fabric.json",string(prismBase)+fabricUid+"/index.json",""},true);
+    if(prism.at("formatVersion")!=1||prism.at("uid")!=fabricUid){
+        throw runtime_error("Unsupported Prism metadata format");
+    }
+    std::set<string> published;
+    for(const auto& entry:prism.at("versions")){
+        if(entry.value("type",string())=="release"){
+            published.insert(entry.at("version").get<string>());
+        }
+    }
+    auto compatible=metadata({cache/"fabric"/(minecraft+".json"),"https://meta.fabricmc.net/v2/versions/loader/"+minecraft,""},true);
+    // Fabric returns compatible loader versions in newest-first order.
+    for(const auto& entry:compatible){
+        const auto& loader=entry.at("loader");
+        string version=loader.at("version");
+        if(loader.value("stable",false)&&safePart(version)&&published.contains(version)){
+            return version;
+        }
+    }
+    throw runtime_error("No stable Fabric version available");
+}
+J fabricProfile(const string& minecraft,const fs::path& game){
+    auto pin=game/"yellow-loader.json";
+    string loader;
+    if(fs::exists(pin)){
+        try{
+            auto data=read(pin);
+            if(data.value("type",string())=="fabric"&&data.value("minecraft",string())==minecraft){
+                loader=data.value("version",string());
+            }
+        }catch(const std::exception&){ /* Invalid pin; resolve a fresh version. */ }
+    }
+    if(!safePart(loader)){loader=latestFabric(minecraft);}
+    if(!safePart(minecraft)){throw runtime_error("Invalid Minecraft version");}
+    auto profile=metadata({home()/"metadata"/"fabric"/(minecraft+"-"+loader+"-profile.json"),
+        "https://meta.fabricmc.net/v2/versions/loader/"+minecraft+"/"+loader+"/profile/json",""});
+    if(profile.at("inheritsFrom")!=minecraft||!profile.at("libraries").is_array()||!profile.at("mainClass").is_string()){
+        throw runtime_error("Invalid Fabric launch profile");
+    }
+    std::ofstream(pin)<<J{{"type","fabric"},{"minecraft",minecraft},{"version",loader}}.dump();
+    return profile;
+}
+void applyFabric(J& base,const J& profile){
+    std::set<string> replaced;
+    J libraries=J::array();
+    for(const auto& lib:profile.at("libraries")){
+        replaced.insert(libraryKey(lib.at("name").get<string>()));
+        libraries.push_back(lib);
+    }
+    for(const auto& lib:base.at("libraries")){
+        if(!replaced.contains(libraryKey(lib.at("name").get<string>()))){
+            libraries.push_back(lib);
+        }
+    }
+    base["libraries"]=libraries;
+    base["mainClass"]=profile.at("mainClass");
+    base["id"]=profile.at("id");
+    for(const char* key:{"jvm","game"}){
+        for(const auto& argument:profile.value("arguments",J::object()).value(key,J::array())){
+            base["arguments"][key].push_back(argument);
+        }
+    }
 }
 bool allowed(const J& item){
     if(!item.contains("rules"))return true;
@@ -169,16 +291,25 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     fs::create_directories(folder/"natives");
     send(J{{"status","Проверка версии "+id},{"progress",1}}.dump());
     auto v=metadata(file(folder/"version.json",ver));
+    if(q.value("loader",string("vanilla"))=="fabric"){
+        applyFabric(v,fabricProfile(id,game));
+    }
     auto exe=java(v.at("javaVersion").at("component"),send);
     string cp;
     std::vector<File> libs;
     for(auto& lib:v.at("libraries")){
         string name=lib.at("name");
         if(!allowed(lib)||name.ends_with("natives-windows-arm64")||name.ends_with("natives-windows-x86"))continue;
-        auto& a=lib.at("downloads").at("artifact");
-        auto path=root/"libraries"/a.at("path").get<string>();
-        cp+=utf(path)+";";
-        libs.push_back(file(path,a));
+        if(lib.contains("downloads")&&lib.at("downloads").contains("artifact")){
+            const auto& a=lib.at("downloads").at("artifact");
+            auto path=root/"libraries"/a.at("path").get<string>();
+            cp+=utf(path)+";";
+            libs.push_back(file(path,a));
+        }else{
+            auto artifact=mavenFile(lib);
+            cp+=utf(artifact.path)+";";
+            libs.push_back(artifact);
+        }
     }
     auto jar=folder/"client.jar";
     cp+=utf(jar);
@@ -199,7 +330,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     std::map<string,string> vars{
         {"auth_player_name",session.name},{"auth_uuid",session.id},{"auth_access_token",session.token},
         {"auth_xuid",session.xuid},{"clientid",session.client},{"user_type","msa"},{"version_type","release"},
-        {"version_name",id},{"assets_root",utf(assets)},{"assets_index_name",index},
+        {"version_name",v.at("id")},{"assets_root",utf(assets)},{"assets_index_name",index},
         {"game_directory",utf(game)},{"natives_directory",utf(folder/"natives")},
         {"launcher_name","YellowLauncher"},{"launcher_version",YELLOW_VERSION},{"classpath",cp}
     };
@@ -324,9 +455,12 @@ void handle(string request,Send send){
         }
         string id=q.at("version");
         int ram=q.at("ram");
+        string loader=q.value("loader",string("vanilla"));
+        if(loader!="vanilla"&&loader!="fabric"){throw runtime_error("Unsupported loader");}
+        if(loader=="fabric"&&key.empty()){throw runtime_error("Fabric requires a separate installation");}
         if(ram<1024||ram>16384)throw runtime_error("Проверьте объём памяти");
         for(auto& v:versions)if(v.at("id")==id){
-            J profile={{"version",id},{"ram",ram},{"instance",key},{"width",q.value("width",0)},{"height",q.value("height",0)}};
+            J profile={{"version",id},{"loader",loader},{"ram",ram},{"instance",key},{"width",q.value("width",0)},{"height",q.value("height",0)}};
             std::ofstream(settings)<<profile.dump();
             play(game,q,v,ram,send);
             send(J{{"done",true},{"status","Игра закрыта"}}.dump());

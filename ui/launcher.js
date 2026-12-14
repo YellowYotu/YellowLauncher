@@ -22,6 +22,8 @@ const words={
   authWait:'Подключение…|Підключення…|Connecting…',
   customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
   play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
+  loader:'Загрузчик|Завантажувач|Mod loader',
+  loaderHint:'При первом запуске выбирается последняя совместимая стабильная версия Fabric из каталога Prism. Версия сохраняется для этой установки.|Під час першого запуску вибирається остання сумісна стабільна версія Fabric з каталогу Prism. Версія зберігається для цього встановлення.|On first launch, select the latest compatible stable Fabric version from the Prism catalog and pin it for this installation.',
   version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
   background:'Фон|Тло|Background',custom:'Выбрать фото…|Вибрати фото…|Choose image…',
   general:'Общие|Загальні|General',about:'О программе|Про програму|About',language:'Язык|Мова|Language',
@@ -97,6 +99,9 @@ function edit(item){
   el('#iname').value=item?.name||''
   el('#iv').replaceChildren(...[...version.options].map(o=>o.cloneNode(true)))
   el('#iv').value=item?.version||version.value
+  el('#il').value=item?.loader||'vanilla'
+  el('#il').disabled=fixed
+  el('#loaderHint').hidden=el('#il').value!=='fabric'
   el('#ir').value=item?.ram||ram.value
   el('#iw').value=item?.width||''
   el('#ih').value=item?.height||''
@@ -126,8 +131,8 @@ function render(){
     const label=document.createElement('div')
     label.textContent=x.name
     const sub=document.createElement('small')
-    sub.textContent=x.version+'  ·  '+x.ram/1024+' '+t('gb')
-    if(downloaded.has(x.version))sub.textContent+=' · '+t('downloaded')
+    sub.textContent=x.version+(x.loader==='fabric'?' · Fabric':'')+'  ·  '+x.ram/1024+' '+t('gb')
+    if(x.loader!=='fabric'&&downloaded.has(x.version))sub.textContent+=' · '+t('downloaded')
     label.append(sub);row.append(label)
     function action(key,fn,group=row){
       const b=document.createElement('button')
@@ -234,13 +239,14 @@ function initLauncher(){
     if(input.checked&&key!=='automatic')document.body.classList.add(key)
   }
   el('#create').onclick=()=>edit(null)
+  el('#il').onchange=()=>{el('#loaderHint').hidden=el('#il').value!=='fabric'}
   el('#search').oninput=el('#sort').onchange=render
   document.addEventListener('click',e=>{if(!e.target.closest('.row'))all('.more').forEach(m=>m.hidden=true)})
   el('#iw').oninput=()=>el('#ih').required=!!el('#iw').value
   el('#ih').oninput=()=>el('#iw').required=!!el('#ih').value
   el('#editForm').onsubmit=e=>{
     e.preventDefault()
-    const item={id:editing?.id||crypto.randomUUID(),name:el('#iname').value.trim(),version:el('#iv').value,
+    const item={id:editing?.id||crypto.randomUUID(),name:el('#iname').value.trim(),version:el('#iv').value,loader:el('#il').value,
       ram:+el('#ir').value,width:+el('#iw').value,height:+el('#ih').value}
     if(editing&&!editing.id){
       defaults[item.version]={ram:item.ram,width:item.width,height:item.height}
