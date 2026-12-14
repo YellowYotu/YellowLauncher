@@ -61,10 +61,9 @@
         <nav><button data-sub="general" data-t="general" aria-current="page"></button><button data-sub="accounts" data-t="accounts"></button><button data-sub="about" data-t="about"></button></nav>
         <div id="accounts" hidden>
             <h2>Minecraft Java Edition</h2>
-            <p id="accountStatus" role="alert" data-t="signedOut"></p>
-            <button class="gold" id="signIn" disabled data-t="signIn"></button>
-            <button id="signOut" hidden data-t="signOut"></button>
-            <label class="tick"><input type="checkbox" id="loginReminder" checked><span data-t="loginReminder"></span></label>
+            <p data-t="developerHint"></p>
+            <label><span data-t="nickname"></span><input id="localNickname" required minlength="3" maxlength="16" pattern="[a-zA-Z0-9_]{3,16}"></label>
+            <button class="gold" id="saveNickname" data-t="save"></button>
         </div>
 
         <div id="general">
@@ -84,20 +83,13 @@
             <p id="updateStatus" role="log"></p>
         </div>
         <div id="about" hidden>
-            <h2>YellowLauncher (Windows x64)</h2><p id="buildInfo"></p><p id="date"></p>
+            <h2>YellowLauncher Developer (Windows x64)</h2><p id="buildInfo"></p><p id="date"></p>
             <h2 data-t="components"></h2><p>C++20, WebView2, HTML, CSS, JavaScript</p>
             <p>nlohmann/json, miniz, MinGW-w64</p>
 
             <h2>GitHub</h2><p>YellowYotu/YellowLauncher</p>
             <button data-link="repo" data-t="releases"></button> <button data-link="issues" data-t="bug"></button>
         </div></div>
-    <dialog id="loginPrompt" aria-labelledby="loginTitle">
-        <div class="ms-mark" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
-        <h2 id="loginTitle" data-t="loginTitle"></h2><p data-t="loginHint"></p>
-        <div class="actions"><button type="button" class="gold" id="promptLogin" data-t="signIn"></button><button type="button" id="promptLater" data-t="remindLoginLater"></button></div>
-        <label class="tick"><input type="checkbox" id="promptNever"><span data-t="neverRemindLogin"></span></label></dialog>
-    <dialog id="device"><h2>Microsoft</h2><p data-t="deviceHint"></p><strong id="deviceCode"></strong>
-        <div class="actions"><button id="cancelLogin" data-t="cancel"></button><button class="gold" id="browserLogin" data-t="openLogin"></button></div></dialog>
     <dialog id="editor"><form id="editForm">
         <h2 id="editTitle"></h2>
         <label><span data-t="name"></span><input id="iname" maxlength="48" required pattern=".*\S.*"></label>

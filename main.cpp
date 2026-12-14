@@ -1,4 +1,3 @@
-#include "src/account.h"
 #include "src/update.h"
 #include <windows.h>
 #include <shlwapi.h>
@@ -54,11 +53,6 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     if(!local || FAILED(args->TryGetWebMessageAsString(&raw))) return;
     auto request=utf(raw);
     CoTaskMemFree(raw);
-    if(request=="auth:cancel"){account::cancel();return;}
-    if(request=="auth:browser"){
-        ShellExecuteW(nullptr,L"open",L"https://www.microsoft.com/link",nullptr,nullptr,SW_SHOWNORMAL);
-        return;
-    }
     if(request=="link:repo"||request=="link:issues"){
         ShellExecuteW(nullptr,L"open",request=="link:repo"?L"https://github.com/YellowYotu/YellowLauncher/releases":L"https://github.com/YellowYotu/YellowLauncher/issues/new",nullptr,nullptr,SW_SHOWNORMAL);
         return;
@@ -146,7 +140,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     WNDCLASSEXW wc{}; wc.cbSize=sizeof(wc);
     wc.hInstance=instance;
     wc.lpfnWndProc=proc;
-    wc.lpszClassName=L"YellowLauncher";
+    wc.lpszClassName=L"YellowLauncher Developer";
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));
     wc.hIconSm=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(1),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);

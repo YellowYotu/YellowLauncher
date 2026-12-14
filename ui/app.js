@@ -7,89 +7,37 @@ ram.oninput = () => {
   $('output').value = Number(ram.value)/1024 + ' ' + t('gb')
 }
 ram.oninput()
-let onlineName='', offlineAccount=false, loading=false, restoring=true, authBusy=false, reminderShown=false
-const loginButton=$('#signIn'), logoutButton=$('#signOut'), device=$('#device')
-const loginPrompt=$('#loginPrompt'), profileButton=$('#profileButton'), reminderSetting=$('#loginReminder')
-const neverRemind=$('#promptNever')
-reminderSetting.checked=prefs.loginReminder!==false
-reminderSetting.onchange=()=>{
-  prefs.loginReminder=reminderSetting.checked
-  savePrefs()
+let loading=false
+const authBusy=false, restoring=false
+const profileButton=$('#profileButton'), nicknameInput=$('#localNickname')
+let localNickname=/^[a-zA-Z0-9_]{3,16}$/.test(prefs.localNickname||'')?prefs.localNickname:'Tester'
+nicknameInput.value=localNickname
+function refreshAccountLabels(){
+  profileButton.textContent=localNickname
+  button.classList.remove('login')
+  button.textContent=t(!version.length?'retry':'playDemo')
 }
 function syncControls(){
-  const busy=loading||authBusy||restoring
-  $('fieldset').disabled=busy||!version.length
-  $('#create').disabled=busy||!version.length
-  button.disabled=busy
-  loginButton.disabled=logoutButton.disabled=profileButton.disabled=busy
-  loginButton.hidden=!!onlineName&&!offlineAccount
-  logoutButton.hidden=!onlineName
+  $('fieldset').disabled=loading||!version.length
+  $('#create').disabled=loading||!version.length
+  button.disabled=loading
+  profileButton.disabled=loading
+  nicknameInput.disabled=loading
+  $('#saveNickname').disabled=loading
   refreshAccountLabels()
   render()
 }
-function refreshAccountLabels(){
-  profileButton.textContent=onlineName?(onlineName+(offlineAccount?' (Offline)':'')):t('accounts')
-  button.classList.toggle('login',!onlineName&&!!version.length)
-  button.textContent=t(!version.length?'retry':onlineName?'play':'signIn')
-}
-function showAccounts(){
+profileButton.onclick=()=>{
   go('settings')
   $('[data-sub="accounts"]').click()
 }
-function auth(action){
-  if(loading||authBusy||(restoring&&action!=='restore'))return
-  authBusy=true
-  $('#accountStatus').dataset.t='authWait'
-  $('#accountStatus').textContent=t('authWait')
-  syncControls()
-  post('auth:'+action)
-}
-function showLoginReminder(){
-  if(reminderShown||onlineName||prefs.loginReminder===false||restoring||authBusy||loading)return
-  if(document.querySelector('dialog[open]'))return
-  reminderShown=true
-  neverRemind.checked=false
-  loginPrompt.showModal()
-}
-loginButton.onclick=()=>auth('login')
-logoutButton.onclick=()=>auth('logout')
-profileButton.onclick=showAccounts
-function dismissLoginReminder(){
-  if(neverRemind.checked){
-    prefs.loginReminder=false
-    reminderSetting.checked=false
-    savePrefs()
-  }
-  loginPrompt.close()
-}
-$('#promptLogin').onclick=()=>{dismissLoginReminder();showAccounts();auth('login')}
-$('#promptLater').onclick=dismissLoginReminder
-loginPrompt.oncancel=event=>{event.preventDefault();dismissLoginReminder()}
-$('#browserLogin').onclick=()=>post('auth:browser')
-function cancelLogin(event){
-  event?.preventDefault()
-  post('auth:cancel')
-  device.close()
-}
-$('#cancelLogin').onclick=device.oncancel=cancelLogin
-function accountReply(data){
-  if(data.account==='code'){
-    $('#deviceCode').textContent=data.code
-    if(!device.open)device.showModal()
-    return
-  }
-  if(device.open)device.close()
-  const wasRestoring=restoring
-  restoring=false
-  authBusy=false
-  offlineAccount=data.account==='offline'
-  onlineName=(data.account==='online'||offlineAccount)?data.name||'':''
-  const state=data.account==='network'?'authNetwork':data.account
-  $('#accountStatus').dataset.t=state
-  $('#accountStatus').textContent=t(state)
-  syncControls()
-  if(wasRestoring)showLoginReminder()
-  if(!document.querySelector('dialog[open]')&&release&&state==='available')offer()
+$('#saveNickname').onclick=()=>{
+  if(!nicknameInput.reportValidity())return
+  localNickname=nicknameInput.value
+  prefs.localNickname=localNickname
+  savePrefs()
+  refreshAccountLabels()
+  notice(t('savedNickname'))
 }
 function request(data){
   if(loading||authBusy)return
@@ -104,7 +52,6 @@ function request(data){
 window.chrome.webview.addEventListener('message',({data})=>{
   if(data.content){showFiles(data.content);return}
   if(data.pinId){pins[data.pinId]=data.pin;fillVersions(version,gameVersion(),!!selected);render();return}
-  if(data.account){accountReply(data);return}
   if(data.update){receiveUpdate(data.update);return}
   if(data.installedId){downloaded.add(data.installedId);fillVersions(version,gameVersion(),!!selected);render()}
   if(data.versions){
@@ -133,14 +80,7 @@ window.chrome.webview.addEventListener('message',({data})=>{
   $('progress').value=data.progress||0
   if(data.done){
     loading=false
-    if(data.error&&['authRequired','authFailed','noGame','denied','storage','network'].includes(data.status)){
-      onlineName=''
-      offlineAccount=false
-      $('#accountStatus').dataset.t=data.status==='network'?'authNetwork':data.status
-      $('#accountStatus').textContent=t($('#accountStatus').dataset.t)
-    }
     syncControls()
-    if(restoring&&!authBusy)auth('restore')
     document.title='YellowLauncher - '+statusLine.textContent
   }
 })
@@ -154,8 +94,13 @@ form.onsubmit=event=>{
     statusLine.className='error'
     return
   }
-  if(!onlineName){showAccounts();auth('login');return}
-  request({action:'play',version:gameVersion(),loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[gameVersion()])?.width||0,height:(selected||defaults[gameVersion()])?.height||0})
+  if((selected?.loader||'vanilla')!=='vanilla'||versionTypes[gameVersion()]!=='release'){
+    statusLine.dataset.raw='demoOnly'
+    statusLine.textContent=t('demoOnly')
+    statusLine.className='error'
+    return
+  }
+  request({action:'play',nickname:localNickname,version:gameVersion(),loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[gameVersion()])?.width||0,height:(selected||defaults[gameVersion()])?.height||0})
 }
 
 document.addEventListener('contextmenu',e=>e.preventDefault())
@@ -203,7 +148,6 @@ initLauncher()
 startWallpapers()
 for(const dialog of document.querySelectorAll('dialog')){
   dialog.addEventListener('close',()=>{
-    if(!reminderShown)showLoginReminder()
     if(!document.querySelector('dialog[open]')&&release&&!staged&&!checking&&state==='available'&&!authBusy){
       offer()
     }

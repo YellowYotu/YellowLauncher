@@ -6,26 +6,12 @@ const words={
   legacyGame:'Старая папка игры|Стара тека гри|Previous game folder',
   more:'Ещё|Ще|More',
   accounts:'Аккаунты|Облікові записи|Accounts',
-  signedOut:'Вы не вошли в аккаунт|Ви не ввійшли в обліковий запис|Not signed in',
-  loginTitle:'Войдите в аккаунт Microsoft|Увійдіть в обліковий запис Microsoft|Sign in to Microsoft',
-  loginHint:'Для игры нужен аккаунт с Minecraft Java Edition. Настройки доступны без входа.|Підключіть обліковий запис із ліцензією Minecraft Java Edition, щоб грати. Можна продовжити налаштування без входу.|Connect an account that owns Minecraft Java Edition to play. You can continue configuring the launcher without signing in.',
-  remindLoginLater:'Напомнить позже|Нагадати пізніше|Remind me later',
-  neverRemindLogin:'Больше не напоминать|Більше не нагадувати|Do not remind again',
-  loginReminder:'Напоминать о входе при запуске|Нагадувати про вхід під час запуску|Remind me to sign in on startup',
-  authRequired:'Для игры войдите через Microsoft.|Для гри потрібно ввійти через Microsoft.|Microsoft sign-in is required to play.',
-  online:'Вход выполнен|Вхід виконано|Signed in',
-  offline:'Офлайн: ранее подтверждённая лицензия|Офлайн: раніше підтверджена ліцензія|Offline: previously verified license',
-  signIn:'Войти через Microsoft|Увійти через Microsoft|Sign in with Microsoft',
-  signOut:'Выйти|Вийти|Sign out',
-  authConfig:'Вход недоступен. Проверьте настройки Microsoft Entra.|Не вдалося почати вхід. Перевірте Client ID і дозволи застосунку.|Unable to start sign-in. Check the Client ID and application permissions.',
-  authFailed:'Не удалось войти. Повторите вход и проверьте профиль Xbox.|Не вдалося увійти. Спробуйте знову й перевірте профіль Xbox.|Sign-in failed. Try again and check your Xbox profile.',
-  authNetwork:'Нет связи с сервисами входа|Немає зв’язку із сервісами входу|Cannot reach sign-in services',
-  denied:'Нет доступа. Проверьте разрешения приложения.|Сервіс відхилив доступ. Перевірте дозволи застосунку.|Access denied. Check application permissions.',
-  noGame:'У этого аккаунта нет лицензии или профиля Java Edition.|Ліцензію або профіль Java Edition не знайдено.|Java Edition license or profile not found.',
-  storage:'Ошибка хранилища Windows|Помилка сховища Windows|Windows credential storage error',
-  deviceHint:'Введите этот код на странице Microsoft. Никому его не сообщайте.|Введіть цей код на сторінці Microsoft. Нікому його не повідомляйте.|Enter this code on the Microsoft page. Do not share it.',
-  openLogin:'Открыть Microsoft|Відкрити Microsoft|Open Microsoft',
-  authWait:'Подключение|Підключення|Connecting',
+  nickname:'Никнейм|Нікнейм|Nickname',
+  savedNickname:'Никнейм сохранён|Нікнейм збережено|Nickname saved',
+  invalidNickname:'Введите 3–16 латинских букв, цифр или подчёркиваний.|Введіть 3–16 латинських літер, цифр або підкреслень.|Enter 3–16 ASCII letters, digits or underscores.',
+  developerHint:'Тестовая сборка без входа. Доступен только демонстрационный запуск Vanilla.|Тестова збірка без входу. Доступний лише демонстраційний запуск Vanilla.|Sign-in-free test build. Vanilla demo launch only.',
+  playDemo:'Играть (демо)|Грати (демо)|Play demo',
+  demoOnly:'В тестовой сборке доступна только современная Vanilla в демонстрационном режиме.|У тестовій збірці доступна лише сучасна Vanilla в демонстраційному режимі.|This test build supports modern Vanilla demo mode only.',
   customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
   play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
   loader:'Загрузчик|Завантажувач|Mod loader',
@@ -236,7 +222,7 @@ function render(){
       b.textContent=t(key);b.onclick=fn;b.disabled=button.disabled
       group.append(b);return b
     }
-    const playButton=action(onlineName?'play':'signIn',()=>{
+    const playButton=action('playDemo',()=>{
       if(button.disabled||!launchableLoader(x))return
       selected=x.id?x:null
       fillVersions(version,x.version,true);ram.value=x.ram;ram.oninput()

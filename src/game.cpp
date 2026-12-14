@@ -1,4 +1,3 @@
-#include "account.h"
 #include <miniz.h>
 #include <set>
 #include <algorithm>
@@ -28,7 +27,7 @@ string utf(const wstring& w){
     WideCharToMultiByte(CP_UTF8,0,w.data(),w.size(),s.data(),s.size(),nullptr,nullptr);
     return s;
 }
-fs::path home(){return fs::path(_wgetenv(L"LOCALAPPDATA"))/"YellowLauncher";}
+fs::path home(){return fs::path(_wgetenv(L"LOCALAPPDATA"))/"YellowLauncherDeveloper";}
 
 namespace {
 string hex(const BYTE* data,int n){
@@ -430,13 +429,22 @@ fs::path java(const string& component,const Send& send){
 
 #include "legacy.h"
 void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send){
-    account::current();
     string id=ver.at("id");
+    const string nickname=q.value("nickname",string("Tester"));
+    if(nickname.size()<3||nickname.size()>16||nickname.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_")!=string::npos){
+        throw runtime_error("invalidNickname");
+    }
+    if(ver.at("type")!="release"||q.value("loader",string("vanilla"))!="vanilla"){
+        throw runtime_error("demoOnly");
+    }
     auto root=home(),assets=root/"assets",folder=root/"versions"/id;
     fs::create_directories(game);
     fs::create_directories(folder/"natives");
     send(J{{"status","Проверка версии "+id},{"progress",1}}.dump());
     auto v=metadata(file(folder/"version.json",ver));
+    if(!v.contains("arguments")||v.value("mainClass",string{})!="net.minecraft.client.main.Main"){
+        throw runtime_error("demoOnly");
+    }
     normalizeVersion(v);
     if(!v.contains("arguments")||!v.contains("javaVersion")||!v.contains("assetIndex")||!v.contains("libraries")||!v.contains("mainClass")){
         throw runtime_error("legacyUnsupported");
@@ -503,15 +511,16 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     }
     batch(resources,send,"Ресурсы",58,99);
     auto gameAssets=legacyAssets(assets,game,index,objects);
-    auto session=account::current();
+    std::istringstream identity("YellowLauncherDeveloper:"+nickname);
+    string localId=digest(identity).substr(0,32);
     std::map<string,string> vars{
         {"game_assets",utf(gameAssets)},
-        {"auth_player_name",session.name},{"auth_uuid",session.id},{"auth_access_token",session.token},
-        {"auth_xuid",session.xuid},{"clientid",session.client},{"user_type","msa"},{"version_type",ver.at("type")},
+        {"auth_player_name",nickname},{"auth_uuid",localId},{"auth_access_token","0"},
+        {"auth_xuid","0"},{"clientid",""},{"user_type","legacy"},{"version_type",ver.at("type")},
         {"version_name",v.at("id")},{"assets_root",utf(assets)},{"assets_index_name",index},
         {"game_directory",utf(game)},{"natives_directory",utf(folder/"natives")},
         {"launcher_name","YellowLauncher"},{"launcher_version",YELLOW_VERSION},{"classpath",cp},
-        {"library_directory",utf(root/"libraries")},{"classpath_separator",";"},{"user_properties","{}"},{"auth_session","token:"+session.token+":"+session.id}
+        {"library_directory",utf(root/"libraries")},{"classpath_separator",";"},{"user_properties","{}"},{"auth_session","0"}
     };
     wstring cmd=L"\""+exe.wstring()+L"\" -Xmx"+std::to_wstring(ram)+L"M";
     auto add=[&](string s){
@@ -543,6 +552,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     }
     add(v.at("mainClass"));
     arguments("game");
+    add("--demo");
     int width=q.value("width",0),height=q.value("height",0);
     if(width>=320&&height>=240&&width<=16384&&height<=16384){
         add("--width");add(std::to_string(width));add("--height");add(std::to_string(height));
@@ -589,7 +599,6 @@ fs::path officialWallpaper(){
 }
 
 void handle(string request,Send send){
-    if(request.starts_with("auth:")){account::command(request.substr(5),send);return;}
     if(request=="wallpaper"){
         try{send(J{{"wallpaper",utf(officialWallpaper().generic_wstring())}}.dump());}
         catch(...){send(J{{"wallpaper",nullptr}}.dump());}
@@ -620,7 +629,9 @@ void handle(string request,Send send){
             if(q.at("action")!="play"){
                 throw runtime_error("Unknown action");
             }
-            account::current();
+            if(q.value("loader",string("vanilla"))!="vanilla"){
+                throw runtime_error("demoOnly");
+            }
         }
         auto versions=releases(init);
         if(init){
