@@ -23,7 +23,12 @@ const words={
   customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
   play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
   loader:'Загрузчик|Завантажувач|Mod loader',
-  loaderHint:'При первом запуске выбирается последняя совместимая стабильная версия Fabric из каталога Prism. Версия сохраняется для этой установки.|Під час першого запуску вибирається остання сумісна стабільна версія Fabric з каталогу Prism. Версія зберігається для цього встановлення.|On first launch, select the latest compatible stable Fabric version from the Prism catalog and pin it for this installation.',
+  versionVisibility:'Отображение версий|Відображення версій|Version visibility',
+  showSnapshots:'Показывать снапшоты|Показувати снапшоти|Show snapshots',
+  showBetas:'Показывать бета-версии|Показувати бета-версії|Show beta versions',
+  showAlphas:'Показывать альфа-версии|Показувати альфа-версії|Show alpha versions',
+  snapshot:'Снапшот|Снапшот|Snapshot',old_beta:'Бета|Бета|Beta',old_alpha:'Альфа|Альфа|Alpha',
+  legacyUnsupported:'Запуск этой старой версии пока не поддерживается.|Запуск цієї старої версії поки не підтримується.|Launching this legacy version is not yet supported.',
   version:'Версия игры|Версія гри|Game version',memory:'Память|Пам’ять|Memory',
   background:'Фон|Тло|Background',custom:'Выбрать фото…|Вибрати фото…|Choose image…',
   general:'Общие|Загальні|General',about:'О программе|Про програму|About',language:'Язык|Мова|Language',
@@ -69,7 +74,28 @@ function translate(text){
   for(const key of Object.keys(words))if(text===key||text.startsWith(key+' '))return t(key)+text.slice(key.length)
   return text
 }
-let downloaded=new Set()
+let downloaded=new Set(),versionCatalog=[],versionTypes={}
+const versionFlags={snapshot:'showSnapshots',old_beta:'showBetas',old_alpha:'showAlphas'}
+function latestRelease(){return versionCatalog.find(id=>versionTypes[id]==='release')||versionCatalog[0]||''}
+function visibleVersions(){return versionCatalog.filter(id=>versionTypes[id]==='release'||prefs[versionFlags[versionTypes[id]]]===true)}
+function fillVersions(select,current='',keepCurrent=false){
+  const ids=visibleVersions()
+  if(keepCurrent&&versionCatalog.includes(current)&&!ids.includes(current)){
+    ids.push(current)
+  }
+  select.replaceChildren(...ids.map(id=>new Option(id+(versionTypes[id]&&versionTypes[id]!=='release'?' · '+t(versionTypes[id]):''),id)))
+  select.value=ids.includes(current)?current:latestRelease()
+}
+function refreshVersionFilter(){
+  const current=version.value
+  fillVersions(version,current,!!selected)
+  if(version.value!==current){
+    selected=null
+    ram.value=defaults[version.value]?.ram||4096
+    ram.oninput()
+  }
+  render()
+}
 const defaults=JSON.parse(localStorage.versionSettings||'{}')
 let installs=JSON.parse(localStorage.installs||'[]'),selected=null,editing=null
 let release,previous,meta,state='',checking=false,staged=false
@@ -97,11 +123,9 @@ function edit(item){
   el('#iv').disabled=fixed
   el('#editTitle').textContent=t(item?'edit':'create')
   el('#iname').value=item?.name||''
-  el('#iv').replaceChildren(...[...version.options].map(o=>o.cloneNode(true)))
-  el('#iv').value=item?.version||version.value
+  fillVersions(el('#iv'),item?.version||version.value,!!item)
   el('#il').value=item?.loader||'vanilla'
   el('#il').disabled=fixed
-  el('#loaderHint').hidden=el('#il').value!=='fabric'
   el('#ir').value=item?.ram||ram.value
   el('#iw').value=item?.width||''
   el('#ih').value=item?.height||''
@@ -117,7 +141,7 @@ function render(){
   const rows=el('#rows')
   rows.replaceChildren()
   if(!version.length)return
-  const latest=version.options[0].value
+  const latest=latestRelease()
   const list=[...new Set([latest,...downloaded])].map(id=>({
     name:id===latest?t('latest'):'Minecraft '+id,version:id,
     ram:version.value===id&&!selected?+ram.value:4096,...defaults[id]
@@ -142,7 +166,7 @@ function render(){
     action(onlineName?'play':'signIn',()=>{
       if(button.disabled)return
       selected=x.id?x:null
-      version.value=x.version;ram.value=x.ram;ram.oninput()
+      fillVersions(version,x.version,true);ram.value=x.ram;ram.oninput()
       go('play');form.requestSubmit()
     }).className='gold'
     action('settings',()=>edit(x))
@@ -178,6 +202,7 @@ function setLanguage(){
   all('[data-t]').forEach(n=>n.textContent=t(n.dataset.t))
   refreshAccountLabels()
   statusLine.textContent=translate(statusLine.dataset.raw||'Загрузка версий…')
+  fillVersions(version,version.value,!!selected)
   ram.oninput();updateStatus();render()
 }
 let manual=false,snoozed=0
@@ -239,7 +264,11 @@ function initLauncher(){
     if(input.checked&&key!=='automatic')document.body.classList.add(key)
   }
   el('#create').onclick=()=>edit(null)
-  el('#il').onchange=()=>{el('#loaderHint').hidden=el('#il').value!=='fabric'}
+  for(const key of ['showSnapshots','showBetas','showAlphas']){
+    const input=el('#'+key)
+    input.checked=prefs[key]===true
+    input.onchange=()=>{prefs[key]=input.checked;savePrefs();refreshVersionFilter()}
+  }
   el('#search').oninput=el('#sort').onchange=render
   document.addEventListener('click',e=>{if(!e.target.closest('.row'))all('.more').forEach(m=>m.hidden=true)})
   el('#iw').oninput=()=>el('#ih').required=!!el('#iw').value
@@ -251,8 +280,8 @@ function initLauncher(){
     if(editing&&!editing.id){
       defaults[item.version]={ram:item.ram,width:item.width,height:item.height}
       localStorage.versionSettings=JSON.stringify(defaults)
-      selected=null;version.value=item.version;ram.value=item.ram;ram.oninput()
-    }else if(editing){Object.assign(editing,item);if(selected===editing){version.value=item.version;ram.value=item.ram;ram.oninput()}}else installs.push(item)
+      selected=null;fillVersions(version,item.version,true);ram.value=item.ram;ram.oninput()
+    }else if(editing){Object.assign(editing,item);if(selected===editing){fillVersions(version,item.version,true);ram.value=item.ram;ram.oninput()}}else installs.push(item)
     el('#editor').close();persist()
   }
   el('#check').onclick=()=>check(true)

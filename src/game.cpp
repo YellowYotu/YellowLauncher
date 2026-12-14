@@ -102,12 +102,7 @@ J metadata(const File& f,bool refresh=false){
 }
 J releases(bool refresh){
     auto all=metadata({home()/"versions.json","https://piston-meta.mojang.com/mc/game/version_manifest_v2.json",""},refresh);
-    J result=J::array();
-    for(auto& v:all.at("versions")){
-        if(v.at("type")=="release")result.push_back(v);
-        if(v.at("id")=="1.19")break;
-    }
-    return result;
+    return all.at("versions");
 }
 constexpr char prismBase[]="https://meta.prismlauncher.org/v1/";
 constexpr char fabricUid[]="net.fabricmc.fabric-loader";
@@ -291,6 +286,14 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     fs::create_directories(folder/"natives");
     send(J{{"status","Проверка версии "+id},{"progress",1}}.dump());
     auto v=metadata(file(folder/"version.json",ver));
+    if(!v.contains("arguments")||!v.contains("javaVersion")||!v.contains("assetIndex")||!v.contains("libraries")||!v.contains("mainClass")){
+        throw runtime_error("legacyUnsupported");
+    }
+    for(const auto& lib:v.at("libraries")){
+        if(allowed(lib)&&lib.contains("natives")){
+            throw runtime_error("legacyUnsupported");
+        }
+    }
     if(q.value("loader",string("vanilla"))=="fabric"){
         applyFabric(v,fabricProfile(id,game));
     }
@@ -329,7 +332,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     auto session=account::current();
     std::map<string,string> vars{
         {"auth_player_name",session.name},{"auth_uuid",session.id},{"auth_access_token",session.token},
-        {"auth_xuid",session.xuid},{"clientid",session.client},{"user_type","msa"},{"version_type","release"},
+        {"auth_xuid",session.xuid},{"clientid",session.client},{"user_type","msa"},{"version_type",ver.at("type")},
         {"version_name",v.at("id")},{"assets_root",utf(assets)},{"assets_index_name",index},
         {"game_directory",utf(game)},{"natives_directory",utf(folder/"natives")},
         {"launcher_name","YellowLauncher"},{"launcher_version",YELLOW_VERSION},{"classpath",cp}
@@ -431,11 +434,12 @@ void handle(string request,Send send){
         }
         auto versions=releases(init);
         if(init){
-            J ids=J::array(),profile=J::object();
+            J ids=J::array(),types=J::object(),profile=J::object();
             J installed=J::array();
             for(auto& v:versions){
                 string id=v.at("id");
                 ids.push_back(id);
+                types[id]=v.at("type");
                 auto dir=home()/"versions"/id;
                 try{
                     if(fs::exists(dir/"client.jar") && valid(file(dir/"version.json",v)) &&
@@ -450,7 +454,7 @@ void handle(string request,Send send){
             profile.erase("nick");
             profile.erase("offlineNick");
             profile.erase("online");
-            send(J{{"versions",ids},{"installed",installed},{"profile",profile},{"status","Готов к игре"},{"done",true}}.dump());
+            send(J{{"versions",ids},{"versionTypes",types},{"installed",installed},{"profile",profile},{"status","Готов к игре"},{"done",true}}.dump());
             return;
         }
         string id=q.at("version");

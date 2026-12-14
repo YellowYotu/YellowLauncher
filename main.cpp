@@ -56,7 +56,7 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     CoTaskMemFree(raw);
     if(request=="auth:cancel"){account::cancel();return;}
     if(request=="auth:browser"){
-        ShellExecuteW(nullptr,L"open",L"https://microsoft.com/devicelogin",nullptr,nullptr,SW_SHOWNORMAL);
+        ShellExecuteW(nullptr,L"open",L"https://www.microsoft.com/link",nullptr,nullptr,SW_SHOWNORMAL);
         return;
     }
     if(request=="link:repo"||request=="link:issues"){

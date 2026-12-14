@@ -105,11 +105,12 @@ window.chrome.webview.addEventListener('message',({data})=>{
   if('wallpaper' in data){receiveWallpaper(data.wallpaper);return}
   if(data.installedId){downloaded.add(data.installedId);render()}
   if(data.versions){
-    version.replaceChildren(...data.versions.map(id=>new Option(id,id)))
+    versionCatalog=data.versions
+    versionTypes=data.versionTypes||Object.fromEntries(versionCatalog.map(id=>[id,'release']))
     downloaded=new Set(data.installed)
     const profile=data.profile||{}
-    if(data.versions.includes(profile.version))version.value=profile.version
     selected=installs.find(x=>x.id===profile.instance&&x.version===profile.version)||null
+    fillVersions(version,profile.version,!!selected)
     ram.value=selected?.ram||defaults[version.value]?.ram||profile.ram||4096
     ram.oninput()
   }
