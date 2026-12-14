@@ -72,6 +72,8 @@
         <h2 id="editTitle"></h2>
         <label><span data-t="name"></span><input id="iname" maxlength="48" required pattern=".*\S.*"></label>
         <label><span data-t="version"></span><select id="iv" required></select></label>
+        <label><span data-t="loader"></span><select id="il"><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option></select></label>
+        <p id="loaderHint" data-t="loaderHint" hidden></p>
         <label><span data-t="memory"></span> · MB<input id="ir" type="number" min="1024" max="16384" step="512" required></label>
         <label><span data-t="resolution"></span><div class="pair"><input id="iw" type="number" min="320" max="16384" placeholder="Auto"> × <input id="ih" type="number" min="240" max="16384" placeholder="Auto"></div></label>
         <p data-t="isolated"></p>

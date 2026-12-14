@@ -12,7 +12,7 @@ The Microsoft refresh token is stored in Windows Credential Manager under the lo
 
 ## Local data and network requests
 
-Launcher preferences, installation settings, wallpaper choices, game downloads and worlds are stored locally. The launcher uses Microsoft, Xbox Live and Minecraft services for sign-in, game metadata, downloads and official wallpapers, and GitHub for update checks and release downloads. Those services may receive normal connection information such as your IP address and apply their own privacy policies. The launcher does not implement a developer-operated account server, advertising or analytics collection in the reviewed development code. Minecraft itself is governed by its own terms and privacy statement.
+Launcher preferences, installation settings, wallpaper choices, game downloads and worlds are stored locally. The launcher uses Microsoft, Xbox Live and Minecraft services for sign-in, game metadata, downloads and official wallpapers, and GitHub for update checks and release downloads. In the experimental Fabric development branch, the launcher also requests public version metadata from Prism Launcher and Fabric, and libraries from Fabric and supported Maven repositories; no Microsoft account tokens are sent in these metadata requests. Those services may receive normal connection information such as your IP address and apply their own privacy policies. The launcher does not implement a developer-operated account server, advertising or analytics collection in the reviewed development code. Minecraft itself is governed by its own terms and privacy statement.
 
 ## Retention and your choices
 

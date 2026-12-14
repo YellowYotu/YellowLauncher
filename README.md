@@ -45,3 +45,9 @@ Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v1.0-b2-win64.zi
 YellowLauncher supports stable vanilla releases from 1.19 onward. Game launch is temporarily unavailable. Microsoft authentication and game ownership verification are not implemented in this revision.
 
 YellowLauncher is an independent project and is not affiliated with Mojang or Microsoft.
+
+## Experimental Fabric support (development branch)
+
+Create a named installation, select a supported Minecraft version (1.19 or later) and choose Fabric. At first authenticated launch, YellowLauncher intersects the Prism Metadata API Fabric release index with the official Fabric compatibility API, selects the newest stable compatible loader, and pins it in the installation's local yellow-loader.json. Game files remain downloaded from Mojang; Fabric profiles and libraries come from the official Fabric API and Maven repositories. Library downloads are checked against their SHA-1 sidecars. No Prism account or API key is used.
+
+This is experimental source code, not a tested public release. Forge, NeoForge, Quilt and legacy versions are not yet implemented. The existing Microsoft authentication and ownership gate remains mandatory. See [Prism Metadata API](https://meta.prismlauncher.org/v1/index.json) and [Fabric Meta](https://github.com/FabricMC/fabric-meta).

@@ -134,7 +134,7 @@ form.onsubmit=event=>{
   if(button.disabled)return
   if(!version.length){request({action:'init'});return}
   if(!onlineName){showAccounts();auth('login');return}
-  request({action:'play',version:version.value,ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[version.value])?.width||0,height:(selected||defaults[version.value])?.height||0})
+  request({action:'play',version:version.value,loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[version.value])?.width||0,height:(selected||defaults[version.value])?.height||0})
 }
 
 document.addEventListener('contextmenu',e=>e.preventDefault())
