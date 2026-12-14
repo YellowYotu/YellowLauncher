@@ -107,6 +107,9 @@ window.chrome.webview.addEventListener('message',({data})=>{
   if(data.versions){
     versionCatalog=data.versions
     versionTypes=data.versionTypes||Object.fromEntries(versionCatalog.map(id=>[id,'release']))
+    loaderCatalog=data.loaders||{}
+    loaderErrors=data.loaderErrors||[]
+    updateLoaderOptions()
     downloaded=new Set(data.installed)
     const profile=data.profile||{}
     selected=installs.find(x=>x.id===profile.instance&&x.version===profile.version)||null
@@ -114,8 +117,8 @@ window.chrome.webview.addEventListener('message',({data})=>{
     ram.value=selected?.ram||defaults[version.value]?.ram||profile.ram||4096
     ram.oninput()
   }
-  statusLine.dataset.raw=data.status
-  statusLine.textContent=translate(data.status)
+  statusLine.dataset.raw=data.versions&&loaderErrors.length?'loaderCatalogUnavailable':data.status
+  statusLine.textContent=translate(statusLine.dataset.raw)
   statusLine.className=data.error?'error':''
   $('progress').value=data.progress||0
   if(data.done){
@@ -134,6 +137,12 @@ form.onsubmit=event=>{
   event.preventDefault()
   if(button.disabled)return
   if(!version.length){request({action:'init'});return}
+  if(selected&&!launchableLoader(selected)){
+    statusLine.dataset.raw=selected.loader==='liteloader'?'legacyUnsupported':'incompatibleLoader'
+    statusLine.textContent=t(statusLine.dataset.raw)
+    statusLine.className='error'
+    return
+  }
   if(!onlineName){showAccounts();auth('login');return}
   request({action:'play',version:version.value,loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[version.value])?.width||0,height:(selected||defaults[version.value])?.height||0})
 }

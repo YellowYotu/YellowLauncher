@@ -75,12 +75,12 @@
     <dialog id="editor"><form id="editForm">
         <h2 id="editTitle"></h2>
         <label><span data-t="name"></span><input id="iname" maxlength="48" required pattern=".*\S.*"></label>
+        <label><span data-t="loader"></span><select id="il" required><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option><option value="quilt">Quilt</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="liteloader">LiteLoader</option></select></label>
         <label><span data-t="version"></span><select id="iv" required></select></label>
-        <label><span data-t="loader"></span><select id="il"><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option></select></label>
         <label><span data-t="memory"></span> · MB<input id="ir" type="number" min="1024" max="16384" step="512" required></label>
         <label><span data-t="resolution"></span><div class="pair"><input id="iw" type="number" min="320" max="16384" placeholder="Auto"> × <input id="ih" type="number" min="240" max="16384" placeholder="Auto"></div></label>
         <p data-t="isolated"></p>
-        <div class="actions"><button type="button" data-close data-t="cancel"></button><button class="gold" data-t="save"></button></div>
+        <div class="actions"><button type="button" data-close data-t="cancel"></button><button type="submit" class="gold" data-t="save"></button></div>
     </form></dialog>
     <dialog id="confirm"><h2 id="question"></h2><p id="explain"></p><div class="actions"><button data-close data-t="cancel"></button><button class="gold" id="yes"></button></div></dialog>
     <dialog id="upgrade"><h2 data-t="available"></h2><b id="target"></b><p id="notes"></p><p id="when"></p>

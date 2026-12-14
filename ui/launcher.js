@@ -23,6 +23,9 @@ const words={
   customTime:'Свой интервал|Власний інтервал|Custom interval',hours:'Через сколько часов|Через скільки годин|Hours until reminder',
   play:'Играть|Грати|Play',installs:'Установки|Встановлення|Installations',settings:'Настройки|Налаштування|Settings',
   loader:'Загрузчик|Завантажувач|Mod loader',
+  incompatibleLoader:'Загрузчик несовместим с этой версией Minecraft. Измените установку.|Завантажувач несумісний із цією версією Minecraft. Змініть встановлення.|This loader is incompatible with the Minecraft version. Edit the installation.',
+  catalogOnly:'Только каталог|Лише каталог|Catalog only',
+  loaderCatalogUnavailable:'Не удалось загрузить некоторые каталоги загрузчиков|Не вдалося завантажити деякі каталоги завантажувачів|Some loader catalogs could not be loaded',
   versionVisibility:'Отображение версий|Відображення версій|Version visibility',
   showSnapshots:'Показывать снапшоты|Показувати снапшоти|Show snapshots',
   showBetas:'Показывать бета-версии|Показувати бета-версії|Show beta versions',
@@ -74,17 +77,32 @@ function translate(text){
   for(const key of Object.keys(words))if(text===key||text.startsWith(key+' '))return t(key)+text.slice(key.length)
   return text
 }
-let downloaded=new Set(),versionCatalog=[],versionTypes={}
+let downloaded=new Set(),versionCatalog=[],versionTypes={},loaderCatalog={},loaderErrors=[]
+const loaderNames={vanilla:'Vanilla',fabric:'Fabric',quilt:'Quilt',forge:'Forge',neoforge:'NeoForge',liteloader:'LiteLoader'}
+function compatible(loader,id){return loader==='vanilla'||(loaderCatalog[loader]||[]).includes(id)}
+function launchableLoader(item){return (item.loader||'vanilla')!=='liteloader'&&compatible(item.loader||'vanilla',item.version)}
 const versionFlags={snapshot:'showSnapshots',old_beta:'showBetas',old_alpha:'showAlphas'}
 function latestRelease(){return versionCatalog.find(id=>versionTypes[id]==='release')||versionCatalog[0]||''}
 function visibleVersions(){return versionCatalog.filter(id=>versionTypes[id]==='release'||prefs[versionFlags[versionTypes[id]]]===true)}
-function fillVersions(select,current='',keepCurrent=false){
-  const ids=visibleVersions()
-  if(keepCurrent&&versionCatalog.includes(current)&&!ids.includes(current)){
+function fillVersions(select,current='',keepCurrent=false,loader='vanilla'){
+  const ids=visibleVersions().filter(id=>compatible(loader,id))
+  if(keepCurrent&&versionCatalog.includes(current)&&compatible(loader,current)&&!ids.includes(current)){
     ids.push(current)
   }
   select.replaceChildren(...ids.map(id=>new Option(id+(versionTypes[id]&&versionTypes[id]!=='release'?' · '+t(versionTypes[id]):''),id)))
-  select.value=ids.includes(current)?current:latestRelease()
+  select.value=ids.includes(current)?current:(ids.find(id=>versionTypes[id]==='release')||ids[0]||'')
+}
+function filterEditorVersions(current,keepCurrent=false){
+  const loader=el('#il').value
+  fillVersions(el('#iv'),current,keepCurrent,loader)
+  el('#editForm button[type=submit]').disabled=!el('#iv').value
+}
+function updateLoaderOptions(){
+  for(const option of el('#il').options){
+    const loader=option.value
+    option.textContent=loaderNames[loader]+(loader==='liteloader'?' · '+t('catalogOnly'):'')
+    option.disabled=loader!=='vanilla'&&!(loaderCatalog[loader]||[]).length
+  }
 }
 function refreshVersionFilter(){
   const current=version.value
@@ -123,9 +141,10 @@ function edit(item){
   el('#iv').disabled=fixed
   el('#editTitle').textContent=t(item?'edit':'create')
   el('#iname').value=item?.name||''
-  fillVersions(el('#iv'),item?.version||version.value,!!item)
+  updateLoaderOptions()
   el('#il').value=item?.loader||'vanilla'
   el('#il').disabled=fixed
+  filterEditorVersions(item?.version||version.value,!!item)
   el('#ir').value=item?.ram||ram.value
   el('#iw').value=item?.width||''
   el('#ih').value=item?.height||''
@@ -149,26 +168,32 @@ function render(){
   const sort=el('#sort').value
   list.sort((a,b)=>a[sort].localeCompare(b[sort],undefined,{numeric:true}))
   for(const x of list){
-    if(!(x.name+' '+x.version).toLowerCase().includes(el('#search').value.toLowerCase()))continue
+    if(!(x.name+' '+x.version+' '+(loaderNames[x.loader]||'')).toLowerCase().includes(el('#search').value.toLowerCase()))continue
     const row=document.createElement('div')
     row.className='row'
     const label=document.createElement('div')
     label.textContent=x.name
     const sub=document.createElement('small')
-    sub.textContent=x.version+(x.loader==='fabric'?' · Fabric':'')+'  ·  '+x.ram/1024+' '+t('gb')
-    if(x.loader!=='fabric'&&downloaded.has(x.version))sub.textContent+=' · '+t('downloaded')
+    sub.textContent=x.version+(x.loader&&x.loader!=='vanilla'?' · '+(loaderNames[x.loader]||x.loader):'')+'  ·  '+x.ram/1024+' '+t('gb')
+    if((!x.loader||x.loader==='vanilla')&&downloaded.has(x.version))sub.textContent+=' · '+t('downloaded')
+    if(x.loader==='liteloader')sub.textContent+=' · '+t('catalogOnly')
     label.append(sub);row.append(label)
     function action(key,fn,group=row){
       const b=document.createElement('button')
       b.textContent=t(key);b.onclick=fn;b.disabled=button.disabled
       group.append(b);return b
     }
-    action(onlineName?'play':'signIn',()=>{
-      if(button.disabled)return
+    const playButton=action(onlineName?'play':'signIn',()=>{
+      if(button.disabled||!launchableLoader(x))return
       selected=x.id?x:null
       fillVersions(version,x.version,true);ram.value=x.ram;ram.oninput()
       go('play');form.requestSubmit()
-    }).className='gold'
+    })
+    playButton.className='gold'
+    if(!launchableLoader(x)){
+      playButton.disabled=true
+      playButton.title=t(x.loader==='liteloader'?'legacyUnsupported':'incompatibleLoader')
+    }
     action('settings',()=>edit(x))
     action('folder',()=>post(JSON.stringify({action:'folder',instance:x.id||''})))
     if(x.id){
@@ -203,6 +228,7 @@ function setLanguage(){
   refreshAccountLabels()
   statusLine.textContent=translate(statusLine.dataset.raw||'Загрузка версий…')
   fillVersions(version,version.value,!!selected)
+  updateLoaderOptions()
   ram.oninput();updateStatus();render()
 }
 let manual=false,snoozed=0
@@ -264,6 +290,7 @@ function initLauncher(){
     if(input.checked&&key!=='automatic')document.body.classList.add(key)
   }
   el('#create').onclick=()=>edit(null)
+  el('#il').onchange=()=>filterEditorVersions(el('#iv').value)
   for(const key of ['showSnapshots','showBetas','showAlphas']){
     const input=el('#'+key)
     input.checked=prefs[key]===true
@@ -277,6 +304,9 @@ function initLauncher(){
     e.preventDefault()
     const item={id:editing?.id||crypto.randomUUID(),name:el('#iname').value.trim(),version:el('#iv').value,loader:el('#il').value,
       ram:+el('#ir').value,width:+el('#iw').value,height:+el('#ih').value}
+    if(!item.version||!compatible(item.loader,item.version)){
+      return
+    }
     if(editing&&!editing.id){
       defaults[item.version]={ram:item.ram,width:item.width,height:item.height}
       localStorage.versionSettings=JSON.stringify(defaults)
