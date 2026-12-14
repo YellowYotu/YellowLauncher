@@ -1,6 +1,6 @@
 'use strict'
 const $ = selector => document.querySelector(selector)
-const form = $('form'), button = $(".bar button"), statusLine = $('[role=status]')
+const form = $('form'), button = $('#start'), statusLine = $('[role=status]')
 const version = $('#version'), ram = $('#ram')
 ram.oninput = () => {
   ram.style.setProperty('--fill',100*(ram.value-ram.min)/(ram.max-ram.min)+'%')
@@ -28,7 +28,8 @@ function syncControls(){
   render()
 }
 function refreshAccountLabels(){
-  profileButton.textContent=onlineName||t('signIn')
+  profileButton.textContent=onlineName||t('accounts')
+  button.classList.toggle('login',!onlineName&&!!version.length)
   button.textContent=t(!version.length?'retry':onlineName?'play':'signIn')
 }
 function showAccounts(){
@@ -52,7 +53,7 @@ function showLoginReminder(){
 }
 loginButton.onclick=()=>auth('login')
 logoutButton.onclick=()=>auth('logout')
-profileButton.onclick=()=>{showAccounts();if(!onlineName)auth('login')}
+profileButton.onclick=showAccounts
 function dismissLoginReminder(){
   if(neverRemind.checked){
     prefs.loginReminder=false
@@ -95,16 +96,18 @@ function request(data){
   syncControls()
   $('progress').value=0
   statusLine.className=''
-  statusLine.dataset.raw=data.action==='init'?'Загрузка версий…':'Подготовка игры…'
+  statusLine.dataset.raw=data.action==='init'?'Загрузка версий':'Подготовка игры'
   statusLine.textContent=translate(statusLine.dataset.raw)
   post(JSON.stringify(data))
 }
 window.chrome.webview.addEventListener('message',({data})=>{
+  if(data.content){showFiles(data.content);return}
+  if(data.pinId){pins[data.pinId]=data.pin;fillVersions(version,gameVersion(),!!selected);render();return}
   if(data.account){accountReply(data);return}
   if(data.update){receiveUpdate(data.update);return}
-  if('wallpaper' in data){receiveWallpaper(data.wallpaper);return}
-  if(data.installedId){downloaded.add(data.installedId);render()}
+  if(data.installedId){downloaded.add(data.installedId);fillVersions(version,gameVersion(),!!selected);render()}
   if(data.versions){
+    pins=data.pins||{}
     versionCatalog=data.versions
     versionTypes=data.versionTypes||Object.fromEntries(versionCatalog.map(id=>[id,'release']))
     loaderCatalog=data.loaders||{}
@@ -112,9 +115,15 @@ window.chrome.webview.addEventListener('message',({data})=>{
     updateLoaderOptions()
     downloaded=new Set(data.installed)
     const profile=data.profile||{}
+    recoverInstalls(profile)
+    if(data.legacyGame&&!installs.some(x=>x.id==='legacy')){
+      const previous=!profile.instance&&versionCatalog.includes(profile.version)?profile.version:[...downloaded][0]||latestRelease()
+      installs.push({id:'legacy',name:t('legacyGame'),version:previous,loader:'vanilla',ram:profile.ram||4096})
+      localStorage.installs=JSON.stringify(installs)
+    }
     selected=installs.find(x=>x.id===profile.instance&&x.version===profile.version)||null
     fillVersions(version,profile.version,!!selected)
-    ram.value=selected?.ram||defaults[version.value]?.ram||profile.ram||4096
+    ram.value=selected?.ram||defaults[gameVersion()]?.ram||profile.ram||4096
     ram.oninput()
   }
   statusLine.dataset.raw=data.versions&&loaderErrors.length?'loaderCatalogUnavailable':data.status
@@ -130,7 +139,7 @@ window.chrome.webview.addEventListener('message',({data})=>{
     }
     syncControls()
     if(restoring&&!authBusy)auth('restore')
-    document.title='YellowLauncher — '+statusLine.textContent
+    document.title='YellowLauncher - '+statusLine.textContent
   }
 })
 form.onsubmit=event=>{
@@ -144,12 +153,12 @@ form.onsubmit=event=>{
     return
   }
   if(!onlineName){showAccounts();auth('login');return}
-  request({action:'play',version:version.value,loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[version.value])?.width||0,height:(selected||defaults[version.value])?.height||0})
+  request({action:'play',version:gameVersion(),loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[gameVersion()])?.width||0,height:(selected||defaults[gameVersion()])?.height||0})
 }
 
 document.addEventListener('contextmenu',e=>e.preventDefault())
 const menu=$('details'), picker=$('#picture')
-let active=null, revision=0, pending=0, timer
+let timer
 function notice(text){
   clearTimeout(timer)
   $('#notice').textContent=translate(text)
@@ -170,70 +179,26 @@ function storage(write,value){
     }
   })
 }
-function mark(mode){
-  active=mode
-  for(const item of menu.querySelectorAll('button'))
-    item.setAttribute('aria-pressed',String(item.id===mode))
-}
-async function apply(mode,file,src,id,save=true){
-  const next=new Image()
-  const url=file?URL.createObjectURL(file):src
-  try{
-    if(url){
-      next.src=url
-      await next.decode()
-    }
-    if(id!==revision)return
-    const previous=$('#wall')
-    next.id='wall'
-    next.alt=''
-    next.hidden=!url
-    next.draggable=false
-    previous.replaceWith(next)
-    if(previous.src.startsWith('blob:'))URL.revokeObjectURL(previous.src)
-    mark(mode)
-    notice('')
-    if(save)await storage(true,{mode,file}).catch(()=>notice('Фон не удалось сохранить'))
-  }catch{
-    if(id===revision)notice('Не удалось открыть изображение')
-  }finally{
-    if(file&&!next.isConnected)URL.revokeObjectURL(url)
+function playIntro(){
+  const intro=$('#intro')
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches ||
+     performance.getEntriesByType('navigation')[0]?.type==='reload'){
+    intro.remove()
+    return
   }
+  const finish=()=>{if(intro.open)intro.close()}
+  intro.onclick=finish
+  intro.onanimationend=e=>{if(e.animationName==='introExit')finish()}
+  intro.showModal()
+  const fallback=setTimeout(finish,1500)
+  intro.addEventListener('close',()=>{
+    clearTimeout(fallback)
+    intro.remove()
+  },{once:true})
 }
-function official(){
-  pending=++revision
-  notice('Загрузка Deep Freeze…')
-  window.chrome.webview.postMessage('wallpaper')
-}
-function receiveWallpaper(path){
-  if(pending!==revision)return
-  if(!path){notice('Deep Freeze недоступен. Попробуйте позже.');return}
-  const url=new URL('file:///')
-  url.pathname='/'+path
-  apply('official',null,url.href,pending)
-}
-menu.onclick=e=>{if(e.target.matches('button'))menu.open=false}
-document.addEventListener('click',e=>{if(!menu.contains(e.target))menu.open=false})
-document.addEventListener('keydown',e=>{if(e.key==='Escape')menu.open=false})
-$('#official').onclick=official
-$('#custom').onclick=()=>picker.click()
-picker.onchange=()=>{
-  const file=picker.files[0]
-  picker.value=''
-  if(!file)return
-  if(!['image/jpeg','image/png','image/webp'].includes(file.type))return notice('Выберите JPG, PNG или WebP')
-  apply('custom',file,null,++revision)
-}
-mark(active)
-storage(false).catch(()=>null).then(saved=>{
-  if(revision)return
-  if(saved?.mode==='custom'&&saved.file)apply('custom',saved.file,null,++revision,false)
-  else official()
-})
-
-
-
+playIntro()
 initLauncher()
+startWallpapers()
 for(const dialog of document.querySelectorAll('dialog')){
   dialog.addEventListener('close',()=>{
     if(!reminderShown)showLoginReminder()

@@ -2,30 +2,56 @@
 <html lang="ru"><head><meta charset="utf-8">
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src file: blob:; object-src 'none'">
     <title>YellowLauncher</title><link rel="stylesheet" href="style.css">
-    <script defer src="launcher.js"></script><script defer src="app.js"></script></head>
-<body><main><form novalidate>
+    <script defer src="launcher.js"></script><script defer src="packs.js"></script><script defer src="home.js"></script><script defer src="walls.js"></script><script defer src="app.js"></script></head>
+<body>
+<dialog id="intro" aria-label="YellowLauncher" autofocus>
+  <div>
+    <svg viewBox="0 0 32 35" aria-hidden="true">
+      <path d="M11 22h10v8H11Z"/>
+      <path d="M11 13h10v9H11Z"/>
+      <path d="M6 8h8v5h-3v4H6Z"/>
+      <path d="M26 8h-8v5h3v4h5Z"/>
+      <path d="M1 2h9v6H6v4H1Z"/>
+      <path d="M31 2h-9v6h4v4h5Z"/>
+    </svg>
+    <strong>Yellow<span>Launcher</span></strong>
+  </div>
+</dialog>
+<main><form novalidate>
 
     <header><svg viewBox="0 0 32 32" fill="currentColor"><path d="M1 2h9v6h4v5h4V8h4V2h9v10h-5v5h-5v13H11V17H6v-5H1Z"/></svg>
         <strong>Yellow<span>Launcher</span></strong><nav><button type="button" data-page="play" data-t="play" aria-current="page"></button>
             <button type="button" data-page="installs" data-t="installs"></button>
-            <button type="button" data-page="settings" data-t="settings"></button></nav><div class="profile"><button type="button" id="profileButton" data-t="signIn" disabled></button></div>
+            <button type="button" data-page="settings" data-t="settings"></button></nav><div class="profile"><button type="button" id="profileButton" data-t="accounts" disabled></button></div>
     </header>
     <div class="content">
 
         <section><img id="wall" alt="" hidden draggable="false">
             <details><summary data-t="background"></summary><div class="options">
-                <button type="button" id="official">Deep Freeze</button>
-                <button type="button" id="custom" data-t="custom">Выбрать фото…</button>
+                <button type="button" id="autoWall" data-t="autoWall"></button>
+                <button type="button" id="official" data-t="wallGallery"></button>
+                <button type="button" id="savedWall" data-t="myWall" hidden></button>
+                <button type="button" id="custom" data-t="custom">Выбрать фото</button>
                 <input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
-            </div></details><div id="notice" aria-live="polite"></div><h1><svg aria-label="Minecraft" role="img" viewBox="-1 -1 59 11" fill-rule="evenodd"><defs><g id="letters"><path transform="translate(0)" d="M0 8V0H2L3 2L4 0H6V8H4V4L3 6L2 4V8Z"/><path transform="translate(7)" d="M0 0H4V2H3V6H4V8H0V6H1V2H0Z"/><path transform="translate(12)" d="M0 8V0H2L4 4V0H6V8H4L2 4V8Z"/><path transform="translate(19)" d="M0 0H5V2H2V3H4V5H2V6H5V8H0Z"/><path transform="translate(25)" d="M1 0H5V2H2V6H5V8H1V7H0V1H1Z"/><path transform="translate(31)" d="M0 8V0H5V1H6V4H5V5H6V8H4V5H2V8ZM2 2V3H4V2Z"/><path transform="translate(38)" d="M0 8V1H1V0H5V1H6V8H4V6H2V8ZM2 2V4H4V2Z"/><path transform="translate(45)" d="M0 8V0H5V2H2V3H4V5H2V8Z"/><path transform="translate(51)" d="M0 0H6V2H4V8H2V2H0Z"/></g><linearGradient id="stone" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".53" stop-color="#eeeae1"/><stop offset=".54" stop-color="#d7d3cb"/><stop offset="1" stop-color="#c0bdb5"/></linearGradient></defs><use href="#letters" stroke="#121315" stroke-width="1.25" y="1" fill="#514f4c"/><use href="#letters" stroke="#121315" stroke-width=".85"/><use href="#letters" fill="url(#stone)"/></svg><span>Java Edition</span></h1></section>
+            </div></details><div id="notice" aria-live="polite"></div><h1><img src="minecraft.png" alt="Minecraft" draggable="false"><img src="edition.png" alt="Java Edition" draggable="false"></h1>
         <div class="bar">
+            <div id="chosen"></div>
+            <div class="commands">
+              <button id="start" disabled>Играть</button>
+              <button type="button" id="addons" data-t="packs"></button>
+              <button type="button" id="openDir" class="square"><svg viewBox="0 0 24 24"><path d="M2 6h8l2 2h10v12H2zM2 10h20"/></svg></button>
+              <button type="button" id="tune" class="square"><img src="settings.svg" alt=""></button>
+            </div>
+            <footer><p role="status">Загрузка версий</p><progress value="0" max="100"></progress></footer>
+        </div></section>
+        <aside id="library">
+            <div class="libhead"><h2 data-t="installs"></h2><button type="button" id="quickCreate">+</button></div>
+            <div id="picks"></div>
             <fieldset disabled>
-                <label><span data-t="version"></span><span id="chosen"></span><select id="version" required></select></label>
+                <label><span data-t="version"></span><select id="version" required></select></label>
                 <label class="memory"><span data-t="memory"></span> <output></output><input id="ram" type="range" min="1024" max="16384" step="512" value="4096"></label>
             </fieldset>
-            <button disabled>Играть</button>
-            <footer><p role="status">Загрузка версий…</p><progress value="0" max="100"></progress></footer>
-        </div></div>
+        </aside></div>
 </form><div id="installs" class="panel" hidden>
     <div class="tools"><label><span data-t="search"></span><input type="search" id="search"></label>
         <label><span data-t="sort"></span><select id="sort"><option value="name" data-t="name"></option><option value="version" data-t="version"></option></select></label>
@@ -34,7 +60,7 @@
     <div id="settings" class="panel" hidden>
         <nav><button data-sub="general" data-t="general" aria-current="page"></button><button data-sub="accounts" data-t="accounts"></button><button data-sub="about" data-t="about"></button></nav>
         <div id="accounts" hidden>
-            <h2>Microsoft · Minecraft Java Edition</h2>
+            <h2>Minecraft Java Edition</h2>
             <p id="accountStatus" role="alert" data-t="signedOut"></p>
             <button class="gold" id="signIn" disabled data-t="signIn"></button>
             <button id="signOut" hidden data-t="signOut"></button>
@@ -58,11 +84,11 @@
             <p id="updateStatus" role="log"></p>
         </div>
         <div id="about" hidden>
-            <h2>YellowLauncher · Windows x64</h2><p id="buildInfo"></p><p id="date"></p>
-            <h2 data-t="components"></h2><p>C++20 · WebView2 · HTML / CSS / JavaScript</p>
-            <p>nlohmann/json · miniz · MinGW-w64</p>
+            <h2>YellowLauncher (Windows x64)</h2><p id="buildInfo"></p><p id="date"></p>
+            <h2 data-t="components"></h2><p>C++20, WebView2, HTML, CSS, JavaScript</p>
+            <p>nlohmann/json, miniz, MinGW-w64</p>
 
-            <h2>GitHub</h2><p>YellowYotu / YellowLauncher</p>
+            <h2>GitHub</h2><p>YellowYotu/YellowLauncher</p>
             <button data-link="repo" data-t="releases"></button> <button data-link="issues" data-t="bug"></button>
         </div></div>
     <dialog id="loginPrompt" aria-labelledby="loginTitle">
@@ -77,11 +103,29 @@
         <label><span data-t="name"></span><input id="iname" maxlength="48" required pattern=".*\S.*"></label>
         <label><span data-t="loader"></span><select id="il" required><option value="vanilla">Vanilla</option><option value="fabric">Fabric</option><option value="quilt">Quilt</option><option value="forge">Forge</option><option value="neoforge">NeoForge</option><option value="liteloader">LiteLoader</option></select></label>
         <label><span data-t="version"></span><select id="iv" required></select></label>
-        <label><span data-t="memory"></span> · MB<input id="ir" type="number" min="1024" max="16384" step="512" required></label>
+        <label><span data-t="memory"></span> (MB)<input id="ir" type="number" min="1024" max="16384" step="512" required></label>
         <label><span data-t="resolution"></span><div class="pair"><input id="iw" type="number" min="320" max="16384" placeholder="Auto"> × <input id="ih" type="number" min="240" max="16384" placeholder="Auto"></div></label>
         <p data-t="isolated"></p>
         <div class="actions"><button type="button" data-close data-t="cancel"></button><button type="submit" class="gold" data-t="save"></button></div>
     </form></dialog>
+    <dialog id="gallery" aria-labelledby="galleryTitle">
+      <div class="libhead"><h2 id="galleryTitle" data-t="wallGallery"></h2><button type="button" data-close data-t="closePacks"></button></div>
+      <div id="wallGrid"></div>
+    </dialog>
+    <dialog id="packs">
+      <h2 id="packTitle"></h2>
+      <div id="packTabs"></div>
+      <p id="packHint"></p>
+      <select id="packWorld" hidden aria-label="World"></select>
+      <div id="packItems"></div>
+      <p id="packError" role="alert"></p>
+      <div class="actions">
+        <button id="packAdd" class="gold" data-t="addFile"></button>
+        <button id="packOpen" data-t="folder"></button>
+        <button id="packReload" data-t="reloadFiles"></button>
+        <button id="packClose" data-t="closePacks"></button>
+      </div>
+    </dialog>
     <dialog id="confirm"><h2 id="question"></h2><p id="explain"></p><div class="actions"><button data-close data-t="cancel"></button><button class="gold" id="yes"></button></div></dialog>
     <dialog id="upgrade"><h2 data-t="available"></h2><b id="target"></b><p id="notes"></p><p id="when"></p>
         <div class="actions"><button id="later" data-t="later"></button><button id="now" class="gold" data-t="now"></button></div></dialog></main></body></html>

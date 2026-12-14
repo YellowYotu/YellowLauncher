@@ -1,4 +1,5 @@
 #include "account.h"
+#include <miniz.h>
 #include <set>
 #include <algorithm>
 #include <map>
@@ -14,6 +15,7 @@
 #include <atomic>
 #include <array>
 #include <sstream>
+#include "content.h"
 using J=nlohmann::json;
 using std::runtime_error;
 wstring wide(const string& s){
@@ -81,7 +83,7 @@ void download(const File& f,bool json=true){
     DWORD code=0,size=sizeof code;
     if(!req.h||!WinHttpSendRequest(req.h,nullptr,0,nullptr,0,0,0)||!WinHttpReceiveResponse(req.h,nullptr)||
        !WinHttpQueryHeaders(req.h,WINHTTP_QUERY_STATUS_CODE|WINHTTP_QUERY_FLAG_NUMBER,nullptr,&code,&size,nullptr)||code!=200)
-        throw runtime_error("Не удалось скачать "+utf(f.path.filename())+" · "+std::to_string(code?code:GetLastError()));
+        throw runtime_error("Не удалось скачать "+utf(f.path.filename())+", "+std::to_string(code?code:GetLastError()));
     fs::path tmp=f.path.wstring()+L".part";
     std::ofstream out(tmp,std::ios::binary);
     char buf[65536];
@@ -92,7 +94,7 @@ void download(const File& f,bool json=true){
     }while(n);
     out.close();
     if(!out)throw runtime_error("Ошибка записи на диск");
-    if(!f.sha.empty()&&!valid({tmp,f.url,f.sha}))throw runtime_error("Не совпадает SHA-1 · "+utf(f.path.filename()));
+    if(!f.sha.empty()&&!valid({tmp,f.url,f.sha}))throw runtime_error("Не совпадает SHA-1, "+utf(f.path.filename()));
     if(f.sha.empty()&&json&&!J::accept(std::ifstream(tmp)))throw runtime_error("Некорректный манифест");
     fs::rename(tmp,f.path);
 }
@@ -397,7 +399,7 @@ void batch(const std::vector<File>& files,const Send& send,string stage,int star
                 try{download(files[index]);}catch(...){download(files[index]);}
                 std::lock_guard guard(lock);
                 if(++done%10==0||done==files.size()||files.size()<200)
-                    send(J{{"status",stage+" · "+std::to_string(done)+" / "+std::to_string(files.size())},
+                    send(J{{"status",stage+", "+std::to_string(done)+" / "+std::to_string(files.size())},
                         {"progress",start+(end-start)*done/files.size()}}.dump());
             }
         }catch(...){
@@ -426,6 +428,7 @@ fs::path java(const string& component,const Send& send){
     return root/"bin/javaw.exe";
 }
 
+#include "legacy.h"
 void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send){
     account::current();
     string id=ver.at("id");
@@ -434,13 +437,9 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     fs::create_directories(folder/"natives");
     send(J{{"status","Проверка версии "+id},{"progress",1}}.dump());
     auto v=metadata(file(folder/"version.json",ver));
+    normalizeVersion(v);
     if(!v.contains("arguments")||!v.contains("javaVersion")||!v.contains("assetIndex")||!v.contains("libraries")||!v.contains("mainClass")){
         throw runtime_error("legacyUnsupported");
-    }
-    for(const auto& lib:v.at("libraries")){
-        if(allowed(lib)&&lib.contains("natives")){
-            throw runtime_error("legacyUnsupported");
-        }
     }
     string loader=q.value("loader",string("vanilla"));
     J loaderProfile=J::object();
@@ -451,14 +450,16 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
             throw runtime_error("legacyUnsupported");
         }
         applyLoader(v,loaderProfile);
+        send(J{{"pinId",q.at("instance")},{"pin",{{"type",loader},{"minecraft",id},{"version",pinnedLoader(game,loader,id)}}}}.dump());
     }
     auto exe=java(v.at("javaVersion").at("component"),send);
     string cp;
-    std::vector<File> libs;
+    std::vector<File> libs,nativeArchives;
     fs::path installer;
     for(auto& lib:v.at("libraries")){
         string name=lib.at("name");
         if(!allowed(lib)||name.ends_with("natives-windows-arm64")||name.ends_with("natives-windows-x86"))continue;
+        if(nativeFiles(lib,nativeArchives))continue;
         auto artifact=mavenFile(lib);
         cp+=utf(artifact.path)+";";
         libs.push_back(artifact);
@@ -474,6 +475,13 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     auto jar=folder/"client.jar";
     cp+=utf(jar);
     libs.push_back(file(jar,v.at("downloads").at("client")));
+    libs.insert(libs.end(),nativeArchives.begin(),nativeArchives.end());
+    fs::path logConfig;
+    if((v.contains("minecraftArguments")||!nativeArchives.empty())&&v.contains("logging")&&v.at("logging").contains("client")){
+        const auto& config=v.at("logging").at("client").at("file");
+        logConfig=packs::child(assets/"log_configs",config.at("id"));
+        libs.push_back(file(logConfig,config));
+    }
     std::map<fs::path,File> unique;
     for(const auto& lib:libs){
         auto [it,inserted]=unique.emplace(lib.path,lib);
@@ -482,6 +490,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     libs.clear();
     for(const auto& [path,lib]:unique){libs.push_back(lib);}
     batch(libs,send,"Клиент и библиотеки",30,58);
+    for(const auto& archive:nativeArchives)extractNatives(archive,folder/"natives");
     string index=v.at("assetIndex").at("id");
     auto objects=metadata(file(assets/"indexes"/(index+".json"),v.at("assetIndex")));
     std::vector<File> resources;
@@ -493,8 +502,10 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
         resources.push_back({assets/"objects"/path,"https://resources.download.minecraft.net/"+path,sha});
     }
     batch(resources,send,"Ресурсы",58,99);
+    auto gameAssets=legacyAssets(assets,game,index,objects);
     auto session=account::current();
     std::map<string,string> vars{
+        {"game_assets",utf(gameAssets)},
         {"auth_player_name",session.name},{"auth_uuid",session.id},{"auth_access_token",session.token},
         {"auth_xuid",session.xuid},{"clientid",session.client},{"user_type","msa"},{"version_type",ver.at("type")},
         {"version_name",v.at("id")},{"assets_root",utf(assets)},{"assets_index_name",index},
@@ -524,6 +535,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
         }
     };
     arguments("jvm");
+    if(!logConfig.empty())add("-Dlog4j.configurationFile="+utf(logConfig));
     if(wrapped){
         add("-Dforgewrapper.librariesDir="+utf(root/"libraries"));
         add("-Dforgewrapper.installer="+utf(installer));
@@ -538,7 +550,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     STARTUPINFOW si{sizeof si};
     PROCESS_INFORMATION pi{};
     if(!CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,0,nullptr,game.c_str(),&si,&pi))
-        throw runtime_error("Не удалось запустить Java · "+std::to_string(GetLastError()));
+        throw runtime_error("Не удалось запустить Java, "+std::to_string(GetLastError()));
     CloseHandle(pi.hThread);
     send(J{{"installedId",id},{"status","Minecraft запущен"},{"progress",100}}.dump());
     WaitForSingleObject(pi.hProcess,INFINITE);
@@ -587,9 +599,17 @@ void handle(string request,Send send){
         auto q=J::parse(request);
         auto settings=home()/"profile.json";
         string key=q.value("instance","");
-        if(!key.empty()&&(key.size()!=36||key.find_first_not_of("abcdef0123456789-")!=string::npos))
+        if(key!="legacy"&&!key.empty()&&(key.size()!=36||key.find_first_not_of("abcdef0123456789-")!=string::npos))
             throw runtime_error("Invalid installation");
-        auto game=key.empty()?home()/"game":home()/"instances"/key;
+        if(q.at("action")=="content"){
+            J data;
+            try{data=packs::manage(packs::root(home(),key,q.at("version")),q);}
+            catch(const runtime_error& e){data={{"error",string(e.what())=="fileExists"?"fileExists":"fileError"}};}
+            catch(...){data={{"error","fileError"}};}
+            send(J{{"content",data},{"done",true}}.dump());
+            return;
+        }
+        auto game=q.at("action")=="init"?home():packs::root(home(),key,q.at("version"));
         if(q.at("action")=="folder"){
             fs::create_directories(game);
             ShellExecuteW(nullptr,L"open",game.c_str(),nullptr,nullptr,SW_SHOWNORMAL);
@@ -626,7 +646,18 @@ void handle(string request,Send send){
             profile.erase("online");
             J failures=J::array();
             auto loaders=loaderCatalog(failures);
-            send(J{{"versions",ids},{"versionTypes",types},{"loaders",loaders},{"loaderErrors",failures},{"installed",installed},{"profile",profile},{"status","Готов к игре"},{"done",true}}.dump());
+            J pins=J::object();
+            std::error_code ec;
+            auto it=fs::directory_iterator(home()/"instances",ec);
+            for(;!ec&&it!=fs::directory_iterator();it.increment(ec)){
+                auto path=it->path();
+                try{
+                    auto pin=read(path/"yellow-loader.json");
+                    string type=pin.at("type"),mc=pin.at("minecraft"),number=pin.at("version");
+                    if(safePart(number))pins[path.filename().string()]={{"type",type},{"minecraft",mc},{"version",number}};
+                }catch(const std::exception&){}
+            }
+            send(J{{"legacyGame",fs::is_directory(home()/"game")},{"pins",pins},{"versions",ids},{"versionTypes",types},{"loaders",loaders},{"loaderErrors",failures},{"installed",installed},{"profile",profile},{"status","Готов к игре"},{"done",true}}.dump());
             return;
         }
         string id=q.at("version");
@@ -634,7 +665,7 @@ void handle(string request,Send send){
         string loader=q.value("loader",string("vanilla"));
         if(loader!="vanilla"){
             const auto& source=loaderSource(loader);
-            if(key.empty()){throw runtime_error("Mod loaders require a separate installation");}
+            if(key.empty()||key=="legacy"){throw runtime_error("Mod loaders require a separate installation");}
             auto compatible=compatibleGames(source,false);
             if(std::find(compatible.begin(),compatible.end(),J(id))==compatible.end()){
                 throw runtime_error("incompatibleLoader");

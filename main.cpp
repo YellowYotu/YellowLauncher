@@ -143,12 +143,14 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     if(updates::worker(args))return 0;
     SetProcessDPIAware();
     CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);
-    WNDCLASSW wc{};
+    WNDCLASSEXW wc{}; wc.cbSize=sizeof(wc);
     wc.hInstance=instance;
     wc.lpfnWndProc=proc;
     wc.lpszClassName=L"YellowLauncher";
     wc.hCursor=LoadCursor(nullptr,IDC_ARROW);
-    RegisterClassW(&wc);
+    wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));
+    wc.hIconSm=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(1),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
+    RegisterClassExW(&wc);
     window=CreateWindowW(wc.lpszClassName,wc.lpszClassName,WS_OVERLAPPEDWINDOW|WS_VISIBLE,
       CW_USEDEFAULT,CW_USEDEFAULT,1000,660,nullptr,nullptr,instance,nullptr);
     wchar_t exe[MAX_PATH],url[4096];
