@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src file: blob:; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src file: blob: https://cdn.modrinth.com; connect-src 'self' https://api.modrinth.com; object-src 'none'">
     <title>YellowLauncher</title><link rel="stylesheet" href="style.css">
     <script defer src="launcher.js"></script><script defer src="packs.js"></script><script defer src="home.js"></script><script defer src="walls.js"></script><script defer src="app.js"></script></head>
 <body>
@@ -22,11 +22,11 @@
     <header><svg viewBox="0 0 32 32" fill="currentColor"><path d="M1 2h9v6h4v5h4V8h4V2h9v10h-5v5h-5v13H11V17H6v-5H1Z"/></svg>
         <strong>Yellow<span>Launcher</span></strong><nav><button type="button" data-page="play" data-t="play" aria-current="page"></button>
             <button type="button" data-page="installs" data-t="installs"></button>
-            <button type="button" data-page="settings" data-t="settings"></button></nav><div class="profile"><button type="button" id="profileButton" data-t="accounts" disabled></button></div>
+            <button type="button" data-page="modBrowser" data-t="mods"></button><button type="button" data-page="settings" data-t="settings"></button></nav><div class="profile"><button type="button" id="profileButton" data-t="accounts" disabled></button></div>
     </header>
     <div class="content">
 
-        <section><img id="wall" alt="" hidden draggable="false">
+        <section><div id="seasonEdges" aria-hidden="true"></div><img id="wall" alt="" hidden draggable="false">
             <details><summary data-t="background"></summary><div class="options">
                 <button type="button" id="autoWall" data-t="autoWall"></button>
                 <button type="button" id="official" data-t="wallGallery"></button>
@@ -34,7 +34,7 @@
                 <button type="button" id="custom" data-t="custom">Выбрать фото</button>
                 <input type="file" id="picture" accept="image/png,image/jpeg,image/webp" hidden>
             </div></details><div id="notice" aria-live="polite"></div><h1><img src="minecraft.png" alt="Minecraft" draggable="false"><img src="edition.png" alt="Java Edition" draggable="false"></h1>
-        <div class="bar">
+        <div class="bar"><div id="seasonFigures" aria-hidden="true"></div>
             <div id="chosen"></div>
             <div class="commands">
               <button id="start" disabled>Играть</button>
@@ -57,6 +57,41 @@
         <label><span data-t="sort"></span><select id="sort"><option value="name" data-t="name"></option><option value="version" data-t="version"></option></select></label>
         <button id="create" class="gold" data-t="create" disabled></button></div>
     <div id="rows"></div></div>
+        <div id="modBrowser" class="panel" hidden>
+      <div class="mrHead"><h2 data-t="mods"></h2><button id="mrEnter" data-t="importPack"></button><button id="mrShare" data-t="sharePack" hidden></button><button id="mrUpdates" data-t="checkMods" hidden></button><button id="mrInstalled" data-t="mrInstalled" hidden></button></div>
+      <div class="mrViews"><button id="mrBrowse" aria-pressed="true">Modrinth</button>
+        <button id="mrFavorites" aria-pressed="false" data-t="favList"></button></div>
+      <div class="mrTarget"><label><span data-t="mrTarget"></span><select id="mrInstance"></select></label>
+        <button id="mrCreate" data-t="mrCreate"></button></div>
+      <p id="mrHelp" data-t="mrHelp"></p>
+      <div id="mrSaved" hidden><input type="search" id="mrSavedQuery"><p id="mrSavedStatus"></p><div id="mrSavedList"></div></div>
+      <div id="mrCatalog" hidden>
+        <form id="mrFilters"><input type="search" id="mrQuery" maxlength="120">
+          <select id="mrCategory"></select><select id="mrSort"></select>
+          <button class="gold" data-t="search"></button></form>
+        <p id="mrMessage" aria-live="polite"></p>
+        <div id="mrResults"></div>
+        <button id="mrMore" data-t="mrMore" hidden></button>
+      </div>
+    </div>
+    <dialog id="shareDialog">
+  <h2 id="shareTitle"></h2>
+  <strong id="shareTarget"></strong>
+  <p id="shareInfo" aria-live="polite"></p>
+  <textarea id="shareCode" spellcheck="false" maxlength="45000" hidden></textarea>
+  <div id="shareFiles"></div>
+  <div class="actions"><button id="shareClose" data-t="closePacks"></button>
+    <button id="shareExport" hidden data-t="exportPack"></button>
+    <button id="shareAction" class="gold" hidden></button>
+  </div>
+</dialog>
+<dialog id="mrDialog">
+      <h2 id="mrTitle"></h2><p id="mrDestination"></p>
+      <label><span data-t="mrVersion"></span><select id="mrVersions"></select></label>
+      <p id="mrPlan" aria-live="polite"></p><p data-t="modsHint"></p>
+      <div class="actions"><button id="mrCancel" data-t="closePacks"></button><button class="gold" id="mrInstall" data-t="mrAdd"></button></div>
+    </dialog>
+
     <div id="settings" class="panel" hidden>
         <nav><button data-sub="general" data-t="general" aria-current="page"></button><button data-sub="accounts" data-t="accounts"></button><button data-sub="about" data-t="about"></button></nav>
         <div id="accounts" hidden>
@@ -70,6 +105,16 @@
         <div id="general">
             <h2 data-t="general"></h2>
             <label><span data-t="language"></span><select id="lang"><option value="ru">Русский</option><option value="uk">Українська</option><option value="en">English</option></select></label>
+            <label class="tick"><input type="checkbox" id="decorOn"><span data-t="decorOn"></span></label>
+            <label><span data-t="season"></span><select id="season">
+                <option value="auto" data-t="calendar"></option>
+                <option value="newyear" data-t="newyear"></option>
+                <option value="summer" data-t="summer"></option>
+                <option value="autumn" data-t="autumn"></option>
+                <option value="winter" data-t="winter"></option>
+                <option value="spooky" data-t="spooky"></option>
+                <option value="spring" data-t="spring"></option>
+            </select></label>
             <label class="tick"><input type="checkbox" id="large"><span data-t="large"></span></label>
             <label class="tick"><input type="checkbox" id="animate"><span data-t="animate"></span></label>
             <h3 data-t="versionVisibility"></h3>

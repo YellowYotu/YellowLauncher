@@ -1,21 +1,20 @@
 # YellowLauncher
 
-A lightweight launcher for Minecraft Java Edition on Windows x64. Manage vanilla installations and choose a wallpaper. Game launch is temporarily disabled pending Microsoft account authentication and game ownership verification.
+YellowLauncher is a Minecraft Java Edition launcher for Windows x64. Playing requires Microsoft sign-in and verified Minecraft Java Edition ownership.
 
-## Development status
+## 612.15 Seasons & Mods
 
-Microsoft sign-in and ownership verification are being prepared in the local development version. Mojang AppID review has been requested. The current public source revision disables gameplay pending integration; no public build is recommended for use at this time.
+Choose an instance in Mods to browse compatible Modrinth projects, save favorites and update mods. Share codes and .mrpack exports include enabled mods recognized by Modrinth. Worlds and settings stay on your computer. Seasonal decorations can be changed in Settings.
 
-Build 2 and earlier are obsolete: they included an unauthenticated gameplay mode. Do not download, use or redistribute these builds. The next supported release will require verified Minecraft Java Edition ownership and Microsoft authentication.
+Build 2 and earlier are obsolete. Do not use or redistribute them.
 
 [Privacy Policy](PRIVACY.md) · [Terms of Use](TERMS.md)
 
 ## Getting started
 
-1. When a supported release is available, download its Windows ZIP.
-2. Extract the entire archive to a writable folder. Keep the DLLs and the UI folder alongside YellowLauncher.exe.
-3. Run YellowLauncher.exe.
-4. Choose a version and memory limit. Play is disabled until Microsoft sign-in and game ownership verification are implemented.
+1. Download [YellowLauncherSetup.exe](https://github.com/YellowYotu/YellowLauncher/releases/latest/download/YellowLauncherSetup.exe) and run it.
+2. Open YellowLauncher and sign in with Microsoft.
+3. Select an installation and click Play.
 
 The interface is available in English, Ukrainian, and Russian. Microsoft Edge WebView2 Runtime is required.
 

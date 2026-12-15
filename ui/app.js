@@ -101,6 +101,8 @@ function request(data){
   post(JSON.stringify(data))
 }
 window.chrome.webview.addEventListener('message',({data})=>{
+  if(data.share||data.shareProgress){sharing.reply(data);return}
+  if(data.rinth||data.rinthProgress){modBrowser.reply(data);return}
   if(data.content){showFiles(data.content);return}
   if(data.pinId){pins[data.pinId]=data.pin;fillVersions(version,gameVersion(),!!selected);render();return}
   if(data.account){accountReply(data);return}
@@ -113,6 +115,7 @@ window.chrome.webview.addEventListener('message',({data})=>{
     loaderCatalog=data.loaders||{}
     loaderErrors=data.loaderErrors||[]
     updateLoaderOptions()
+    if(!$('#modBrowser').hidden)setTimeout(()=>modBrowser.show(),0)
     downloaded=new Set(data.installed)
     const profile=data.profile||{}
     recoverInstalls(profile)
@@ -184,6 +187,7 @@ function playIntro(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches ||
      performance.getEntriesByType('navigation')[0]?.type==='reload'){
     intro.remove()
+    post('intro:done')
     return
   }
   const finish=()=>{if(intro.open)intro.close()}
@@ -194,6 +198,7 @@ function playIntro(){
   intro.addEventListener('close',()=>{
     clearTimeout(fallback)
     intro.remove()
+    post('intro:done')
   },{once:true})
 }
 playIntro()

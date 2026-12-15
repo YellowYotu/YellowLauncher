@@ -70,13 +70,15 @@ bool valid(const File& f){
     std::ifstream in(f.path,std::ios::binary);
     return in&&!f.sha.empty()&&digest(in,f.sha.size()==64)==f.sha;
 }
+#define YL_LITERAL(s) L##s
+#define YL_WIDE(s) YL_LITERAL(s)
 void download(const File& f,bool json=true){
     if(valid(f))return;
     fs::create_directories(f.path.parent_path());
     auto url=wide(f.url);
     auto split=url.find(L'/',8);
     if(!url.starts_with(L"https://")||split==wstring::npos)throw runtime_error("Неверный адрес файла");
-    thread_local Http session{WinHttpOpen(L"YellowLauncher/1",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
+    thread_local Http session{WinHttpOpen(L"YellowYotu/YellowLauncher/" YL_WIDE(YELLOW_VERSION),WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
     WinHttpSetTimeouts(session.h,5000,7000,15000,30000);
     Http connection{WinHttpConnect(session.h,url.substr(8,split-8).c_str(),443,0)};
     Http req{WinHttpOpenRequest(connection.h,L"GET",url.c_str()+split,nullptr,nullptr,nullptr,WINHTTP_FLAG_SECURE)};
@@ -588,6 +590,8 @@ fs::path officialWallpaper(){
 }
 }
 
+#include "modrinth.h"
+#include "sharing.h"
 void handle(string request,Send send){
     if(request.starts_with("auth:")){account::command(request.substr(5),send);return;}
     if(request=="wallpaper"){
@@ -597,10 +601,26 @@ void handle(string request,Send send){
     }
     try{
         auto q=J::parse(request);
+        if(q.at("action")=="share"){
+            J result;
+            try{result=sharing::run(q,send);}
+            catch(...){result={{"error",true}};}
+            send(J{{"share",result},{"done",true}}.dump());
+            return;
+        }
         auto settings=home()/"profile.json";
         string key=q.value("instance","");
         if(key!="legacy"&&!key.empty()&&(key.size()!=36||key.find_first_not_of("abcdef0123456789-")!=string::npos))
             throw runtime_error("Invalid installation");
+        if(q.at("action")=="modrinth"){
+            string result="mrDone";
+            try{
+                packs::check(key.size()==36);
+                modrinth::install(packs::root(home(),key,q.at("version")),q,send);
+            }catch(const std::exception& e){result=string(e.what())=="fileExists"?"mrConflict":"mrFail";}
+            send(J{{"rinth",result},{"done",true}}.dump());
+            return;
+        }
         if(q.at("action")=="content"){
             J data;
             try{data=packs::manage(packs::root(home(),key,q.at("version")),q);}

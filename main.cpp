@@ -10,6 +10,7 @@
 #include "src/game.h"
 
 static HWND window;
+static int dpi=96;
 static ICoreWebView2Controller* controller;
 static ICoreWebView2* web;
 static std::atomic_bool busy;
@@ -46,6 +47,20 @@ template<> const GUID& Controller::iid(){static GUID g; CLSIDFromString(L"{6C481
 template<> const GUID& Message::iid(){static GUID g; CLSIDFromString(L"{57213F19-00E6-49FA-8E07-898EA01ECBD2}",&g);return g;}
 
 wstring page;
+constexpr UINT_PTR introTimer=11;
+void finishIntro(){
+    static bool finished=false;
+    if(finished)return;
+    finished=true;
+    KillTimer(window,introTimer);
+    if(!IsIconic(window)&&!IsZoomed(window)){
+        WINDOWPLACEMENT state{sizeof(WINDOWPLACEMENT)};
+        if(GetWindowPlacement(window,&state)){
+            state.showCmd=SW_SHOWMAXIMIZED;
+            SetWindowPlacement(window,&state);
+        }
+    }
+}
 Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* args){
     LPWSTR source=nullptr,raw=nullptr;
     args->get_Source(&source);
@@ -54,9 +69,19 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     if(!local || FAILED(args->TryGetWebMessageAsString(&raw))) return;
     auto request=utf(raw);
     CoTaskMemFree(raw);
+    if(request=="intro:done"){
+        finishIntro();
+        return;
+    }
     if(request=="auth:cancel"){account::cancel();return;}
     if(request=="auth:browser"){
         ShellExecuteW(nullptr,L"open",L"https://www.microsoft.com/link",nullptr,nullptr,SW_SHOWNORMAL);
+        return;
+    }
+    if(request.starts_with("rinthLink:")){
+        const auto id=request.substr(10);
+        if(!id.empty()&&id.size()<=64&&id.find_first_not_of("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789")==string::npos)
+            ShellExecuteW(nullptr,L"open",wide("https://modrinth.com/mod/"+id).c_str(),nullptr,nullptr,SW_SHOWNORMAL);
         return;
     }
     if(request=="link:repo"||request=="link:issues"){
@@ -116,16 +141,40 @@ Controller ready([](HRESULT hr,ICoreWebView2Controller* c){
         settings->put_AreDefaultContextMenusEnabled(FALSE);
         settings->put_AreDevToolsEnabled(FALSE);
         settings->put_IsStatusBarEnabled(FALSE);
+        ICoreWebView2Settings2* agent=nullptr;
+        IID iid{};
+        if(SUCCEEDED(IIDFromString(L"{ee9a0f68-f46c-4e32-ac23-ef8cac224d2a}",&iid))&&
+           SUCCEEDED(settings->QueryInterface(iid,reinterpret_cast<void**>(&agent)))){
+            LPWSTR current=nullptr;
+            if(SUCCEEDED(agent->get_UserAgent(&current))&&current){
+                agent->put_UserAgent((wstring(current)+wide(" YellowYotu/YellowLauncher/" YELLOW_VERSION)).c_str());
+                CoTaskMemFree(current);
+            }
+            agent->Release();
+        }
         settings->Release();
     }
     EventRegistrationToken token{};
     web->add_WebMessageReceived(&messages,&token);
     if(FAILED(web->Navigate(page.c_str())))failure();
+    else SetTimer(window,introTimer,3500,nullptr);
 });
 Environment created([](HRESULT hr,ICoreWebView2Environment* env){
     if(FAILED(hr)||!env||FAILED(env->CreateCoreWebView2Controller(window,&ready)))failure();
 });
 LRESULT CALLBACK proc(HWND h,UINT m,WPARAM w,LPARAM l){
+    if(m==WM_GETMINMAXINFO){
+        auto bounds=reinterpret_cast<MINMAXINFO*>(l);
+        MONITORINFO monitor{sizeof(MONITORINFO)};
+        if(GetMonitorInfoW(MonitorFromWindow(h,MONITOR_DEFAULTTONEAREST),&monitor)){
+            auto area=monitor.rcWork;
+
+            bounds->ptMinTrackSize={std::min<LONG>(area.right-area.left,MulDiv(980,dpi,96)),
+                                    std::min<LONG>(area.bottom-area.top,MulDiv(640,dpi,96))};
+            return 0;
+        }
+    }
+    if(m==WM_TIMER&&w==introTimer){finishIntro();return 0;}
     if(m==WM_SIZE)resize();
     if(m==reply){
         std::unique_ptr<wstring> data(reinterpret_cast<wstring*>(l));
@@ -151,8 +200,16 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR args,int){
     wc.hIcon=LoadIconW(instance,MAKEINTRESOURCEW(1));
     wc.hIconSm=(HICON)LoadImageW(instance,MAKEINTRESOURCEW(1),IMAGE_ICON,GetSystemMetrics(SM_CXSMICON),GetSystemMetrics(SM_CYSMICON),LR_SHARED);
     RegisterClassExW(&wc);
+    RECT area{};
+    SystemParametersInfoW(SPI_GETWORKAREA,0,&area,0);
+    if(HDC screen=GetDC(nullptr)){
+        dpi=GetDeviceCaps(screen,LOGPIXELSX);
+        ReleaseDC(nullptr,screen);
+    }
+    int width=std::min<LONG>(area.right-area.left,MulDiv(1280,dpi,96));
+    int height=std::min<LONG>(area.bottom-area.top,MulDiv(720,dpi,96));
     window=CreateWindowW(wc.lpszClassName,wc.lpszClassName,WS_OVERLAPPEDWINDOW|WS_VISIBLE,
-      CW_USEDEFAULT,CW_USEDEFAULT,1000,660,nullptr,nullptr,instance,nullptr);
+      area.left+(area.right-area.left-width)/2,area.top+(area.bottom-area.top-height)/2,width,height,nullptr,nullptr,instance,nullptr);
     wchar_t exe[MAX_PATH],url[4096];
     DWORD size=4096;
     GetModuleFileNameW(nullptr,exe,MAX_PATH);

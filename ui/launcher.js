@@ -176,6 +176,7 @@ function go(page){
   el('.content').hidden=page!=='play'
   for(const node of all('.panel'))node.hidden=node.id!==page
   if(page==='installs')render()
+  if(page==='modBrowser')modBrowser.show()
 }
 function confirmAction(label,msg,fn){
   el('#question').textContent=label+'?'
@@ -254,6 +255,7 @@ function render(){
       more.className='more';more.hidden=true
       action('more',()=>{const open=more.hidden;all('.more').forEach(m=>m.hidden=true);more.hidden=!open})
       action('edit',()=>edit(x),more)
+      if(packKinds(x).includes('mods'))action('sharePack',()=>sharing.share(x),more)
       action('duplicate',()=>{installs.push({...x,id:crypto.randomUUID(),name:x.name+' (2)'});persist()},more)
       action('remove',()=>confirmAction(t('remove'),x.name+', '+t('keep'),()=>{
         if(selected?.id===x.id)selected=null
@@ -323,19 +325,30 @@ function later(){
   prefs.defer=release.build;prefs.until=hours?Date.now()+hours*3600000:0
   savePrefs();el('#upgrade').close()
 }
+function smoothMotion(){
+  return document.body.classList.contains('animate')&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+function navigateTab(button,change){
+  if(button.getAttribute('aria-current')==='page'||!smoothMotion()||!document.startViewTransition){
+    change()
+    return
+  }
+  document.startViewTransition(change)
+}
+
 function initLauncher(){
-  for(const b of all('[data-page]'))b.onclick=()=>go(b.dataset.page)
-  for(const b of all('[data-sub]'))b.onclick=()=>{
+  for(const b of all('[data-page]'))b.onclick=()=>navigateTab(b,()=>go(b.dataset.page))
+  for(const b of all('[data-sub]'))b.onclick=()=>navigateTab(b,()=>{
     for(const tab of all('[data-sub]')){
       el('#'+tab.dataset.sub).hidden=tab!==b
       tab.setAttribute('aria-current',tab===b?'page':'false')
     }
-  }
+  })
   for(const b of all('[data-close]'))b.onclick=()=>b.closest('dialog').close()
   for(const b of all('[data-link]'))b.onclick=()=>post('link:'+b.dataset.link)
   for(const key of ['lang','large','animate','automatic','delay']){
     const input=el('#'+key),prop=input.type==='checkbox'?'checked':'value'
-    input[prop]=prefs[key]??input[prop]
+    input[prop]=prefs[key]??(key==='animate'?true:input[prop])
     input.onchange=()=>{
       prefs[key]=input[prop];savePrefs()
       if(key==='lang')setLanguage()
@@ -368,6 +381,7 @@ function initLauncher(){
       selected=null;fillVersions(version,item.version,true);ram.value=item.ram;ram.oninput()
     }else if(editing){Object.assign(editing,item);if(selected===editing){fillVersions(version,item.version,true);ram.value=item.ram;ram.oninput()}}else installs.push(item)
     el('#editor').close();persist()
+    if(!el('#modBrowser').hidden)modBrowser.show(item.id)
   }
   el('#check').onclick=()=>check(true)
   el('#later').onclick=later
