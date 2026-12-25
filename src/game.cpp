@@ -571,6 +571,34 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
 }
 }
 namespace {
+J officialSkins(){
+    const string hash="30c73b1c5da787909b2f73340419fdf13b9def88";
+    File client{home()/"versions"/"1.21.1"/"client.jar",
+        "https://piston-data.mojang.com/v1/objects/"+hash+"/client.jar",hash};
+    if(!valid(client)){
+        client.path=home()/"cache"/"skins"/"1.21.1.jar";
+        download(client,false);
+    }
+    std::ifstream in(client.path,std::ios::binary);
+    std::vector<char> jar(26836906);
+    if(!in.read(jar.data(),jar.size()))throw runtime_error("Invalid client");
+    struct Reader{mz_zip_archive zip{};~Reader(){mz_zip_reader_end(&zip);}} reader;
+    auto z=&reader.zip;
+    if(!mz_zip_reader_init_mem(z,jar.data(),jar.size(),0))throw runtime_error("Invalid client archive");
+    J skins=J::object();
+    for(const string name:{"steve","alex","zuri","sunny","noor","makena","kai","efe","ari"}){
+        for(const string variant:{"wide","slim"}){
+            string path="assets/minecraft/textures/entity/player/"+variant+"/"+name+".png";
+            mz_zip_archive_file_stat stat{};
+            int i=mz_zip_reader_locate_file(z,path.c_str(),nullptr,0);
+            if(i<0||!mz_zip_reader_file_stat(z,i,&stat)||stat.m_uncomp_size>65536)throw runtime_error("Invalid skin");
+            std::vector<unsigned char> data(stat.m_uncomp_size);
+            if(!mz_zip_reader_extract_to_mem(z,i,data.data(),data.size(),0))throw runtime_error("Invalid PNG");
+            skins[name][variant]=data;
+        }
+    }
+    return skins;
+}
 fs::path officialWallpaper(){
     const auto dir=home()/"wallpapers";
     const File png{dir/"Minecraft_DeepFreeze_NetWallpaper_2560x1440.png","",
@@ -602,6 +630,11 @@ fs::path officialWallpaper(){
 #include "sharing.h"
 void handle(string request,Send send){
     if(request.starts_with("auth:")){account::command(request.substr(5),send);return;}
+    if(request=="defaultSkins"){
+        try{send(J{{"defaultSkins",officialSkins()}}.dump());}
+        catch(...){send(J{{"defaultSkins",nullptr}}.dump());}
+        return;
+    }
     if(request=="wallpaper"){
         try{send(J{{"wallpaper",utf(officialWallpaper().generic_wstring())}}.dump());}
         catch(...){send(J{{"wallpaper",nullptr}}.dump());}

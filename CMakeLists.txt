@@ -32,7 +32,7 @@ add_custom_target(interface_files ALL COMMAND ${CMAKE_COMMAND} -E copy_directory
 add_dependencies(YellowLauncher interface_files)
 
 
-set(YELLOW_BUILD 1 CACHE STRING "Build number within this version")
+set(YELLOW_BUILD 2 CACHE STRING "Build number within this version")
 string(TIMESTAMP BUILT "%Y-%m-%dT%H:%M:%SZ" UTC)
 configure_file(build.json.in build.json @ONLY)
 target_compile_definitions(YellowLauncher PRIVATE YELLOW_VERSION="${PROJECT_VERSION}")

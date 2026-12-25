@@ -104,6 +104,7 @@ function request(data){
   post(JSON.stringify(data))
 }
 window.chrome.webview.addEventListener('message',({data})=>{
+  if('defaultSkins' in data){window.receiveDefaults(data.defaultSkins);return}
   if(data.skinResult!==undefined){skinReply(data.skinResult);return}
   if(data.running){gameRunning=true;loading=false;syncControls()}
   if(data.gameClosed){
@@ -231,11 +232,11 @@ function skinReply(ok){
 }
 
 ;(()=>{
- const file=$('#skinFile'),arms=$('#arms'),name=$('#skinName'),msg=$('#skinMsg')
+ const file=$('#skinFile'),name=$('#skinName'),msg=$('#skinMsg')
  let chosen,items=[]
  try{items=JSON.parse(localStorage.skinLibrary||'[]')}catch{}
- function model(item){
-  const canvas=$('#avatar'),ctx=canvas.getContext('2d')
+ function model(item,canvas=$('#avatar')){
+  const ctx=canvas.getContext('2d')
   canvas.width=240;canvas.height=360;ctx.imageSmoothingEnabled=false
   const tex=item.img,w=item.slim?3:4,legacy=tex.height===32
   function block(x,y,width,h,d,u,v,over){
@@ -258,70 +259,66 @@ function skinReply(ok){
   block(-4-w,8,w,12,4,44,20,legacy?null:[44,36])
   block(-4,0,8,8,8,8,8,[40,8])
  }
- function fallback(){
-  const img=document.createElement('canvas');img.width=img.height=64
-  const c=img.getContext('2d')
-  function fill(color,...args){c.fillStyle=color;c.fillRect(...args)}
-  fill('#372b28',0,0,32,16);fill('#de9f74',8,10,8,6);fill('#de9f74',5,12,3,4)
-  for(const x of [9,13]){fill('#fff',x,12,2,1);fill('#303747',x===9?10:13,12,1,1)}
-  fill('#964e35',11,14,2,1)
-  fill('#303441',0,16,56,16);fill('#303441',16,48,32,16)
-  for(const [x,y] of [[0,16],[16,48]]){fill('#495777',x,y,16,13);fill('#e7e4d6',x,y+15,16,1)}
-  for(const [x,y] of [[40,16],[32,48]]){fill('#edb526',x,y,16,5);fill('#de9f74',x,y+13,16,3)}
-  fill('#ffce32',16,16,24,16);fill('#343441',23,20,2,12)
-  fill('#fff1ae',21,21,1,4);fill('#fff1ae',26,21,1,4)
-  return {img,slim:false}
+ const defaults=new Map()
+ let current=null, loadingDefaults=false
+ function sample(){return defaults.get('steve')}
+ function preview(){
+  const item=chosen||($('#skinEditor').hidden?current:null)||sample()
+  const heading=$('#skinHeading')
+  heading.dataset.t=$('#skinEditor').hidden&&current?'currentSkin':'previewSkin'
+  heading.textContent=t(heading.dataset.t)
+  $('#avatar').hidden=!item
+  if(item)model(item)
  }
- const sample=fallback()
- let current=sample
  function library(){
-  chosen=null;$('#keepSkin').disabled=$('#wearSkin').disabled=true;$('#skinEditor').hidden=true;$('#skinLibrary').hidden=false
-  msg.textContent='';model(current)
+  chosen=null
+  $('#skinEditor').hidden=true;$('#skinLibrary').hidden=false
+  msg.textContent='';preview()
  }
  window.showSkinProfile=data=>{
-  current=sample;library()
+  current=null;library()
   if(!onlineName||!/^https?:\/\/textures\.minecraft\.net\/texture\/[a-f0-9]+$/i.test(data.skin))return
   const player=onlineName,img=new Image()
   img.onload=()=>{
    if(player!==onlineName)return
-   current={img,slim:data.slim}
-   if(!chosen)model(current)
+   current={img,slim:data.slim};preview()
   }
   img.src=data.skin.replace('http:','https:')
  }
+ window.loadDefaults=()=>{
+  if(loadingDefaults||defaults.size)return
+  loadingDefaults=true;$('#skinLoad').textContent=t('skinLoading');post('defaultSkins')
+ }
+ window.receiveDefaults=async data=>{
+  try{
+   const list=await Promise.all(['steve','alex','zuri','sunny','noor','makena','kai','efe','ari'].map(async key=>{
+    const variants={}
+    for(const kind of ['wide','slim']){
+     const png='data:image/png;base64,'+btoa(String.fromCharCode(...data[key][kind]))
+     variants[kind]={png,img:await fetchSkin(png),slim:kind==='slim',name:key[0].toUpperCase()+key.slice(1)}
+    }
+    const item=variants[['alex','zuri','sunny','ari'].includes(key)?'slim':'wide']
+    return [key,{...item,variants}]
+   }))
+   for(const [key,item] of list)defaults.set(key,item)
+   $('#skinLoad').textContent='';renderLibrary();preview()
+  }catch{$('#skinLoad').textContent=t('skinUnavailable')}
+  finally{loadingDefaults=false}
+ }
  $('#newSkin').onclick=()=>{
-  chosen=null;name.value='';arms.selectedIndex=0
+  chosen=null;name.value=''
   $('#skinEditor').hidden=false;$('#skinLibrary').hidden=true
   $('#keepSkin').disabled=$('#wearSkin').disabled=true
-  model(sample);msg.textContent=''
+  preview();msg.textContent='';name.focus()
  }
  $('#cancelSkin').onclick=library
  window.skinApplied=()=>{if(chosen){current=chosen;library()}}
  library()
- function draw(canvas,item){
-  const ctx=canvas.getContext('2d'),w=item.slim?3:4
-  ctx.clearRect(0,0,20,32)
-  const part=(u,v,x,y,a,b,flip=false)=>{
-   ctx.save()
-   if(flip){ctx.translate(2*x+a,0);ctx.scale(-1,1)}
-   ctx.drawImage(item.img,u,v,a,b,x,y,a,b);ctx.restore()
-  }
-  part(8,8,6,0,8,8);part(40,8,6,0,8,8)
-  part(20,20,6,8,8,12);part(44,20,6-w,8,w,12);part(4,20,6,20,4,12)
-  if(item.img.height===32){
-   part(44,20,14,8,w,12,true);part(4,20,10,20,4,12,true)
-  }else{
-   part(36,52,14,8,w,12);part(20,52,10,20,4,12)
-   part(20,36,6,8,8,12);part(44,36,6-w,8,w,12);part(52,52,14,8,w,12)
-   part(4,36,6,20,4,12);part(4,52,10,20,4,12)
-  }
- }
  function select(item){
-  chosen={...item};name.value=item.name;arms.selectedIndex=+item.slim
-  $('#skinEditor').hidden=false;$('#skinLibrary').hidden=true;model(chosen);msg.textContent=''
+  chosen={...item};name.value=item.name
+  $('#skinEditor').hidden=false;$('#skinLibrary').hidden=true;preview();msg.textContent=''
   $('#keepSkin').disabled=$('#wearSkin').disabled=false
  }
- arms.onchange=()=>{if(chosen)chosen.slim=!!arms.selectedIndex;model(chosen||{...sample,slim:!!arms.selectedIndex})}
  $('#keepSkin').disabled=$('#wearSkin').disabled=true
  $('#browseSkin').onclick=()=>file.click()
  file.onchange=async()=>{
@@ -333,7 +330,11 @@ function skinReply(ok){
    if(img.width!==64||![32,64].includes(img.height))throw Error()
    const c=document.createElement('canvas');c.width=64;c.height=img.height
    c.getContext('2d').drawImage(img,0,0)
-   select({name:f.name.slice(0,-4),png:c.toDataURL(),img,slim:false})
+   const pixels=c.getContext('2d').getImageData(0,0,64,img.height).data
+   const transparent=(x,y)=>pixels[4*(64*y+x)+3]===0
+   const slim=img.height===64 && [20,24,28,31].every(y=>
+    transparent(54,y)&&transparent(55,y)&&!transparent(45,y))
+   select({name:f.name.slice(0,-4),png:c.toDataURL(),img,slim})
   }catch{msg.textContent=t('skinInvalid')}
  }
  function save(next){
@@ -341,18 +342,22 @@ function skinReply(ok){
   catch{msg.textContent=t('skinFull')}
  }
  function renderLibrary(){
-  $('#wardrobe').replaceChildren()
-  for(const item of items){
-   const box=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button')
-   const c=document.createElement('canvas');c.width=20;c.height=32
-   b.append(c,item.name);del.textContent='×';del.title=t('remove')
+  const box=$('#wardrobe')
+  box.replaceChildren($('#newSkin'))
+  for(const item of [...items,...defaults.values()]){
+   const tile=document.createElement('div'),b=document.createElement('button'),c=document.createElement('canvas')
+   b.append(c,item.name);tile.append(b);box.append(tile)
    b.disabled=true
-   fetchSkin(item.png).then(img=>{
-    draw(c,{...item,img});b.disabled=false;b.onclick=()=>select({...item,img})
-    
-   }).catch(()=>{})
-   del.onclick=()=>save(items.filter(x=>x!==item))
-   box.append(b,del);$('#wardrobe').append(box)
+   Promise.resolve(item.img||fetchSkin(item.png)).then(img=>{
+    const skin={...item,img}
+    model(skin,c);b.disabled=false;b.onclick=()=>select(skin)
+   }).catch(()=>tile.remove())
+   if(!item.variants){
+    const del=document.createElement('button')
+    del.textContent='×';del.title=t('remove')
+    del.onclick=()=>save(items.filter(x=>x!==item))
+    tile.append(del)
+   }
   }
  }
  function bytes(png){return Uint8Array.from(atob(png.split(',')[1]),c=>c.charCodeAt(0))}

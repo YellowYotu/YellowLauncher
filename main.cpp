@@ -98,10 +98,10 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
         }).detach();
         return;
     }
-    const bool art=request=="wallpaper";
-    static std::atomic_bool fetching{};
-    if((art?fetching:busy).exchange(true))return;
-    std::thread([request,art]{
+    const bool skins=request=="defaultSkins",art=skins||request=="wallpaper";
+    static std::atomic_bool fetching{},gettingSkins{};
+    if((skins?gettingSkins:art?fetching:busy).exchange(true))return;
+    std::thread([request,art,skins]{
         string finalReply;
         bool monitoring=false;
         auto deliver=[](const string& result){
@@ -129,7 +129,7 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
             auto end=nlohmann::json::parse(finalReply);
             end["gameClosed"]=true;
             finalReply=end.dump();
-        }else (art?fetching:busy)=false;
+        }else (skins?gettingSkins:art?fetching:busy)=false;
         if(!finalReply.empty()){
             deliver(finalReply);
         }

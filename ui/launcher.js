@@ -1,11 +1,13 @@
 'use strict'
 const words={
+  currentSkin:'Текущий скин|Поточний скін|Current skin',previewSkin:'Предпросмотр|Перегляд|Preview',
+  skinLoading:'Загрузка скинов Minecraft|Завантаження скінів Minecraft|Loading Minecraft skins',
+  skinUnavailable:'Не удалось загрузить скины Minecraft|Не вдалося завантажити скіни Minecraft|Could not load Minecraft skins',
   newSkin:'Новый скин|Новий скін|New skin',skinTitle:'Название|Назва|Name',
-  skinModel:'Модель игрока|Модель гравця|Player model',saveWear:'Сохранить и применить|Зберегти й застосувати|Save and use',
+  saveWear:'Сохранить и применить|Зберегти й застосувати|Save and use',
   skins:'Скины|Скіни|Skins',getVersion:'Скачать версию|Завантажити версію|Download version',
   versionReady:'Версия скачана|Версію завантажено|Version downloaded',
   pickSkin:'Выбрать PNG|Вибрати PNG|Choose PNG',skinList:'Мои скины|Мої скіни|My skins',
-  wide:'Обычные руки|Звичайні руки|Wide arms',slim:'Тонкие руки|Тонкі руки|Slim arms',
   keepSkin:'В библиотеку|До бібліотеки|Save to library',wearSkin:'Применить|Застосувати|Apply',
   skinDone:'Скин изменён|Скін змінено|Skin changed',skinFailed:'Не удалось сменить скин. Проверь вход в Minecraft.|Не вдалося змінити скін. Перевір вхід у Minecraft.|Could not change skin. Check your Minecraft login.',
   skinInvalid:'Нужен PNG 64x64 или 64x32|Потрібен PNG 64x64 або 64x32|Choose a 64x64 or 64x32 PNG',
@@ -188,6 +190,7 @@ function go(page){
   el('.content').hidden=page!=='play'
   for(const node of all('.panel'))node.hidden=node.id!==page
   if(page==='installs')render()
+  if(page==='skins')window.loadDefaults()
   if(page==='modBrowser')modBrowser.show()
 }
 function confirmAction(label,msg,fn){
