@@ -158,6 +158,7 @@ function refreshVersionFilter(){
 const defaults=JSON.parse(localStorage.versionSettings||'{}')
 let installs=JSON.parse(localStorage.installs||'[]'),selected=null,editing=null
 let release,previous,meta,state='',checking=false,staged=false
+const releaseKey=x=>x.version+"-b"+x.build
 const desc=x=>x.version+', '+t('build')+' '+x.build
 let pins={}
 const removedIds=new Set(JSON.parse(localStorage.removedIds||'[]'))
@@ -310,8 +311,8 @@ function check(forced=false){
 }
 function offer(){
   if(!release||staged||checking||document.querySelector('dialog[open]')||authBusy||restoring)return
-  if(!manual&&(prefs.skip===release.build||snoozed===release.build||
-      (prefs.defer===release.build&&prefs.until>Date.now())))return
+  if(!manual&&(prefs.skip===releaseKey(release)||snoozed===releaseKey(release)||
+      (prefs.defer===releaseKey(release)&&prefs.until>Date.now())))return
   if(!manual&&prefs.automatic){command('stage');return}
   el('#target').textContent='YellowLauncher '+desc(release)
   el('#notes').textContent=release.notes
@@ -332,8 +333,8 @@ function receiveUpdate(data){
 }
 function later(){
   const hours=+el('#delay').value===-1?+el('#hours').value:+el('#delay').value
-  snoozed=hours?0:release.build
-  prefs.defer=release.build;prefs.until=hours?Date.now()+hours*3600000:0
+  snoozed=hours?0:releaseKey(release)
+  prefs.defer=releaseKey(release);prefs.until=hours?Date.now()+hours*3600000:0
   savePrefs();el('#upgrade').close()
 }
 function smoothMotion(){
@@ -399,7 +400,7 @@ function initLauncher(){
   el('#upgrade').oncancel=e=>{e.preventDefault();later()}
   el('#now').onclick=()=>{el('#upgrade').close();manual=true;command('install');notice(t('loading'))}
   el('#back').onclick=()=>confirmAction(t('rollback'),t('revert'),()=>{
-    prefs.automatic=false;prefs.skip=meta.build;savePrefs()
+    prefs.automatic=false;prefs.skip=releaseKey(meta);savePrefs()
     el('#automatic').checked=false;command('rollback')
   })
   el('#hours').value=prefs.hours||3
@@ -412,7 +413,7 @@ function initLauncher(){
   version.onchange=()=>{selected=installs.find(x=>x.id===version.selectedOptions[0]?.dataset.instance)||null;ram.value=selected?.ram||defaults[gameVersion()]?.ram||4096;ram.oninput();showChosen()}
   setLanguage()
   post('update:info')
-  setInterval(()=>{if(release&&prefs.until&&Date.now()>=prefs.until&&prefs.defer===release.build){
+  setInterval(()=>{if(release&&prefs.until&&Date.now()>=prefs.until&&prefs.defer===releaseKey(release)){
     prefs.until=0;savePrefs();check()
   }},15000)
   setInterval(()=>{if(!el('#upgrade').open)check()},3600000)

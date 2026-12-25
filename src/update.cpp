@@ -8,11 +8,33 @@
 #include <fstream>
 #include <atomic>
 #include <mutex>
+#include <vector>
 #include <algorithm>
 using J=nlohmann::json;
 namespace updates {
 namespace {
-constexpr int minimumLicensedBuild=3;
+static std::vector<int> versionParts(const std::string& version){
+    std::vector<int> result;
+    if(version.empty()||version.size()>24||version.back()=='.')return {};
+    for(size_t start=0;start<version.size();){
+        auto end=version.find('.',start);
+        auto part=version.substr(start,end-start);
+        if(part.empty()||part.size()>9||part.find_first_not_of("0123456789")!=std::string::npos)return {};
+        result.push_back(std::stoi(part));
+        if(end==std::string::npos)break;
+        start=end+1;
+    }
+    return result;
+}
+static bool supportedBuild(const std::vector<int>& version,int build){
+    return !version.empty() && build>=(version>=std::vector<int>{612,25}?1:3);
+}
+bool supported(const J& meta){
+    return supportedBuild(versionParts(meta.at("version")),meta.at("build"));
+}
+bool newer(const std::vector<int>& current,int build,const std::vector<int>& version,int next){
+    return supportedBuild(version,next)&&(version>current||(version==current&&next>build));
+}
 const char* files[]={"YellowLauncher.exe","libgcc_s_seh-1.dll","libstdc++-6.dll","libwinpthread-1.dll",
  "WebView2Loader.dll","build.json","ui/index.html","ui/style.css","ui/app.js","ui/launcher.js",
  "ui/packs.js",
@@ -135,7 +157,9 @@ string github(wstring url,bool binary){
     throw std::runtime_error("network");
 }
 const wstring api=L"https://api.github.com/repos/YellowYotu/YellowLauncher/releases";
-J latest(int build){
+J latest(const J& meta){
+    auto current=versionParts(meta.at("version"));
+    int build=meta.at("build");
     auto releases=J::parse(github(api+L"?per_page=50",false));
     J best=nullptr;
     for(auto& r:releases){
@@ -147,14 +171,17 @@ J latest(int build){
         if(ver.find_first_not_of("0123456789.")!=string::npos||number.empty()||number.size()>9||
            number.find_first_not_of("0123456789")!=string::npos)continue;
         int next=std::stoi(number);
-        if(next<minimumLicensedBuild||next<=build)continue;
+        // The original Skins release used the old global counter.
+        if(tag=="v612.25-b7" && r.value("id",0ULL)==497493943ULL)continue;
+        auto version=versionParts(ver);
+        if(!newer(current,build,version,next))continue;
         for(auto& a:r.at("assets")){
             if(a.at("name")!="YellowLauncher-"+tag+"-win64.zip")continue;
             string digest=a.at("digest");
             require(digest.starts_with("sha256:")&&digest.size()==71);
             best={{"version",ver},{"build",next},{"asset",a.at("id")},{"hash",digest.substr(7)},
                 {"notes",r["body"].is_string()?r["body"].get<string>().substr(0,3000):""}};
-            build=next;break;
+            current=version;build=next;break;
         }
     }
     return best;
@@ -200,7 +227,7 @@ fs::path previous(const fs::path& store){
     require(!key.empty()&&key.find_first_not_of("0123456789-")==string::npos);
     auto dir=store/key/"backup";
     require(hashes(dir)==J::parse(read(dir.parent_path()/"backup.json")));
-    require(info(dir).at("build").get<int>()>=minimumLicensedBuild);
+    require(supported(info(dir)));
     return dir;
 }
 void prepare(const fs::path& transaction){
@@ -214,7 +241,7 @@ void replaceBuild(const fs::path& app,const fs::path& tx){
     auto backup=tx/"backup",stage=tx/"stage";
     require(hashes(backup)==J::parse(read(tx/"backup.json"))&&hashes(app)==hashes(backup));
     require(hashes(stage)==J::parse(read(tx/"stage.json")));
-    require(info(stage).at("build").get<int>()>=minimumLicensedBuild);
+    require(supported(info(stage)));
     try{
         copySet(stage,app);
         require(hashes(stage)==hashes(app));
@@ -266,7 +293,7 @@ void command(const string& action,Send send){
             if(action=="install")restarting=true;
             out={{"state","staged"}};
         }else if(action=="check"){
-            candidate=latest(meta.at("build"));
+            candidate=latest(meta);
             out={{"state",candidate.is_null()?"current":"available"},{"release",candidate}};
         }else{
             auto tx=cache/(std::to_string(GetCurrentProcessId())+"-"+std::to_string(GetTickCount64()));

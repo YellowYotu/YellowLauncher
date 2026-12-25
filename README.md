@@ -8,7 +8,7 @@ Preview PNG skins, save them locally and apply them to your Minecraft profile. D
 
 Choose an instance in Mods to browse compatible Modrinth projects, save favorites and update mods. Share codes and .mrpack exports include enabled mods recognized by Modrinth. Worlds and settings stay on your computer. Seasonal decorations can be changed in Settings.
 
-Build 2 and earlier are obsolete. Do not use or redistribute them.
+Build numbers restart at 1 for each new version. If you have 612.15 or the original 612.25 build 7, run YellowLauncherSetup.exe once to switch to the new updater.
 
 [Privacy Policy](PRIVACY.md) · [Terms of Use](TERMS.md)
 
@@ -35,11 +35,11 @@ Public releases are available without a GitHub account or token.
 Use Windows x64 with CMake 3.22 or later, Ninja, and a 64-bit MinGW-w64 toolchain with C++20 support. Add the toolchain and Ninja to PATH. The required WebView2 SDK files, miniz and nlohmann/json are included in the vendor directory.
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYELLOW_BUILD=7
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYELLOW_BUILD=1
 cmake --build build --target package
 ```
 
-Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v612.25-b7-win64.zip`. Keep the UI directory and DLLs with the executable. The WebView2 Runtime must be installed on the target PC.
+Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v612.25-b1-win64.zip`. Keep the UI directory and DLLs with the executable. The WebView2 Runtime must be installed on the target PC.
 
 ## Scope
 
