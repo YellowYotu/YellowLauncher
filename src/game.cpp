@@ -186,6 +186,13 @@ File mavenFile(const J& lib){
     if(!repository.ends_with('/')||!trustedArtifact(repository)){
         throw runtime_error("Untrusted library repository: "+repository);
     }
+    // Legacy Forge profiles omit the modules group for these Scala artifacts.
+    if(repository=="https://maven.minecraftforge.net/" &&
+       (name.starts_with("org.scala-lang:scala-parser-combinators_2.11:") ||
+        name.starts_with("org.scala-lang:scala-xml_2.11:"))){
+        repository="https://repo.maven.apache.org/maven2/";
+        path=mavenPath("org.scala-lang.modules"+name.substr(name.find(':')));
+    }
     auto local=home()/"libraries"/path;
     auto checksum=fs::path(local.wstring()+L".sha1");
     string hash;
