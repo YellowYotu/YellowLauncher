@@ -328,3 +328,19 @@ summary:before{flex:none}
 #modBrowser .mrStar[aria-pressed=true],#modBrowser .mrStar:hover{color:var(--gold)}
 #mrSavedQuery{margin-top:1rem;width:100%;padding:.6rem}
 #modBrowser .mrButtons button:disabled{opacity:.55;cursor:default}
+
+#getVersion{padding:.55rem;background:#373942;color:white;border:2px solid #101115;font:600 .9rem "Segoe UI";cursor:pointer}
+#getVersion:hover{color:var(--gold)}
+.skinLayout{display:grid;grid-template-columns:1fr 1fr;gap:2rem}
+.skinStage{display:grid;place-items:center;background:radial-gradient(#393c44,#1b1c20);min-height:20rem}
+#skins canvas{image-rendering:pixelated;display:block;height:16rem;margin:auto;filter:drop-shadow(0 6px 0 #0004)}
+.skinTools{display:grid;gap:.8rem;align-content:center;max-width:22rem}
+#wardrobe{display:grid;grid-template-columns:repeat(auto-fill,minmax(9rem,1fr));gap:1rem}
+#wardrobe div{position:relative}
+#wardrobe button:first-child{width:100%;background:#292b31;color:white;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#wardrobe button:hover{color:var(--gold);background:#353638}
+#wardrobe button+button{position:absolute;right:0;top:0;background:transparent;color:white;box-shadow:none;padding:.3rem .6rem}
+#wardrobe canvas{height:8rem;margin:1rem auto}
+@media(max-width:1050px){header nav{gap:.75rem}}
+
+#skins .skinLayout{grid-template-columns:2fr 3fr}#skins #avatar{height:20rem}#skins .skinStage{min-height:25rem}#skins #newSkin{background:#30333b;color:white;margin-bottom:1rem}#newSkin:before{content:"+";color:var(--gold);margin-right:.6rem}#skinEditor[hidden]{display:none}#skinEditor label{color:#ddd;font-weight:600}#skinEditor select{max-width:none}

@@ -2,7 +2,9 @@
 
 YellowLauncher is a Minecraft Java Edition launcher for Windows x64. Playing requires Microsoft sign-in and verified Minecraft Java Edition ownership.
 
-## 612.15 Seasons & Mods
+## 612.25 Skins
+
+Preview PNG skins, save them locally and apply them to your Minecraft profile. Download a version without launching it or edit settings for your next session while playing.
 
 Choose an instance in Mods to browse compatible Modrinth projects, save favorites and update mods. Share codes and .mrpack exports include enabled mods recognized by Modrinth. Worlds and settings stay on your computer. Seasonal decorations can be changed in Settings.
 
@@ -33,11 +35,11 @@ Public releases are available without a GitHub account or token.
 Use Windows x64 with CMake 3.22 or later, Ninja, and a 64-bit MinGW-w64 toolchain with C++20 support. Add the toolchain and Ninja to PATH. The required WebView2 SDK files, miniz and nlohmann/json are included in the vendor directory.
 
 ```powershell
-cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYELLOW_BUILD=2
+cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DYELLOW_BUILD=7
 cmake --build build --target package
 ```
 
-Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v1.0-b2-win64.zip`. Keep the UI directory and DLLs with the executable. The WebView2 Runtime must be installed on the target PC.
+Run `build/YellowLauncher.exe` or extract `build/YellowLauncher-v612.25-b7-win64.zip`. Keep the UI directory and DLLs with the executable. The WebView2 Runtime must be installed on the target PC.
 
 ## Scope
 

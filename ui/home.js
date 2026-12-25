@@ -5,7 +5,7 @@ function activeInstall(){
 function refreshHome(){
   const id=gameVersion(),current=activeInstall()
   el('#addons').hidden=!packKinds(current).length
-  const disabled=button.disabled||!id
+  const disabled=loading||authBusy||restoring||!id
   el('#chosen').textContent=id?'Minecraft '+id+'  /  '+loaderLabel(current):''
   for(const [selector,key] of [['#quickCreate','create'],['#openDir','folder'],['#tune','settings'],['#addons','packs']]){
     const b=el(selector)

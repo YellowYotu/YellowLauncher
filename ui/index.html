@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8">
-    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src file: blob: https://cdn.modrinth.com; connect-src 'self' https://api.modrinth.com; object-src 'none'">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src file: blob: https://textures.minecraft.net https://cdn.modrinth.com; connect-src 'self' https://api.modrinth.com; object-src 'none'">
     <title>YellowLauncher</title><link rel="stylesheet" href="style.css">
     <script defer src="launcher.js"></script><script defer src="packs.js"></script><script defer src="home.js"></script><script defer src="walls.js"></script><script defer src="app.js"></script></head>
 <body>
@@ -22,7 +22,7 @@
     <header><svg viewBox="0 0 32 32" fill="currentColor"><path d="M1 2h9v6h4v5h4V8h4V2h9v10h-5v5h-5v13H11V17H6v-5H1Z"/></svg>
         <strong>Yellow<span>Launcher</span></strong><nav><button type="button" data-page="play" data-t="play" aria-current="page"></button>
             <button type="button" data-page="installs" data-t="installs"></button>
-            <button type="button" data-page="modBrowser" data-t="mods"></button><button type="button" data-page="settings" data-t="settings"></button></nav><div class="profile"><button type="button" id="profileButton" data-t="accounts" disabled></button></div>
+            <button type="button" data-page="modBrowser" data-t="mods"></button><button type="button" data-page="skins" data-t="skins"></button><button type="button" data-page="settings" data-t="settings"></button></nav><div class="profile"><button type="button" id="profileButton" data-t="accounts" disabled></button></div>
     </header>
     <div class="content">
 
@@ -50,7 +50,7 @@
             <fieldset disabled>
                 <label><span data-t="version"></span><select id="version" required></select></label>
                 <label class="memory"><span data-t="memory"></span> <output></output><input id="ram" type="range" min="1024" max="16384" step="512" value="4096"></label>
-            </fieldset>
+            <button id="getVersion" data-t="getVersion"></button></fieldset>
         </aside></div>
 </form><div id="installs" class="panel" hidden>
     <div class="tools"><label><span data-t="search"></span><input type="search" id="search"></label>
@@ -92,7 +92,26 @@
       <div class="actions"><button id="mrCancel" data-t="closePacks"></button><button class="gold" id="mrInstall" data-t="mrAdd"></button></div>
     </dialog>
 
-    <div id="settings" class="panel" hidden>
+    <div id="skins" class="panel" hidden>
+      <h2 data-t="skins"></h2>
+      <div class="skinLayout">
+        <div class="skinStage"><canvas id="avatar"></canvas></div>
+        <div id="skinLibrary"><h2 data-t="skinList"></h2>
+          <button id="newSkin" data-t="newSkin"></button><div id="wardrobe"></div>
+        </div>
+        <div id="skinEditor" class="skinTools" hidden>
+          <label for="skinName" data-t="skinTitle"></label>
+          <input id="skinName" maxlength="40">
+          <label for="arms" data-t="skinModel"></label>
+          <select id="arms"><option data-t="wide"></option><option data-t="slim"></option></select>
+          <input hidden type="file" accept="image/png" id="skinFile">
+          <button id="browseSkin" data-t="pickSkin"></button>
+          <button class="gold" id="wearSkin" data-t="saveWear"></button>
+          <div><button id="keepSkin" data-t="save"></button> <button id="cancelSkin" data-t="cancel"></button></div>
+        </div>
+      </div>
+      <p id="skinMsg" aria-live="polite"></p>
+    </div>
         <nav><button data-sub="general" data-t="general" aria-current="page"></button><button data-sub="accounts" data-t="accounts"></button><button data-sub="about" data-t="about"></button></nav>
         <div id="accounts" hidden>
             <h2>Minecraft Java Edition</h2>

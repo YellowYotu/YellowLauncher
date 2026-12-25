@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22)
-project(YellowLauncher VERSION 612.15 LANGUAGES C CXX)
+project(YellowLauncher VERSION 612.25 LANGUAGES C CXX)
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 if(NOT WIN32 OR NOT CMAKE_SIZEOF_VOID_P EQUAL 8)
@@ -32,7 +32,7 @@ add_custom_target(interface_files ALL COMMAND ${CMAKE_COMMAND} -E copy_directory
 add_dependencies(YellowLauncher interface_files)
 
 
-set(YELLOW_BUILD 6 CACHE STRING "Monotonically increasing package number")
+set(YELLOW_BUILD 7 CACHE STRING "Monotonically increasing package number")
 string(TIMESTAMP BUILT "%Y-%m-%dT%H:%M:%SZ" UTC)
 configure_file(build.json.in build.json @ONLY)
 target_compile_definitions(YellowLauncher PRIVATE YELLOW_VERSION="${PROJECT_VERSION}")

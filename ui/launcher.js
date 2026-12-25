@@ -1,5 +1,16 @@
 'use strict'
 const words={
+  newSkin:'Новый скин|Новий скін|New skin',skinTitle:'Название|Назва|Name',
+  skinModel:'Модель игрока|Модель гравця|Player model',saveWear:'Сохранить и применить|Зберегти й застосувати|Save and use',
+  skins:'Скины|Скіни|Skins',getVersion:'Скачать версию|Завантажити версію|Download version',
+  versionReady:'Версия скачана|Версію завантажено|Version downloaded',
+  pickSkin:'Выбрать PNG|Вибрати PNG|Choose PNG',skinList:'Мои скины|Мої скіни|My skins',
+  wide:'Обычные руки|Звичайні руки|Wide arms',slim:'Тонкие руки|Тонкі руки|Slim arms',
+  keepSkin:'В библиотеку|До бібліотеки|Save to library',wearSkin:'Применить|Застосувати|Apply',
+  skinDone:'Скин изменён|Скін змінено|Skin changed',skinFailed:'Не удалось сменить скин. Проверь вход в Minecraft.|Не вдалося змінити скін. Перевір вхід у Minecraft.|Could not change skin. Check your Minecraft login.',
+  skinInvalid:'Нужен PNG 64x64 или 64x32|Потрібен PNG 64x64 або 64x32|Choose a 64x64 or 64x32 PNG',
+  skinFull:'Не удалось сохранить скин|Не вдалося зберегти скін|Cannot save skin',
+
   activeInstall:'Установка|Інсталяція|Installation',
   catalogTitle:'Другие версии|Інші версії|Other versions',
   packs:'Дополнения|Доповнення|Add-ons',
@@ -233,7 +244,7 @@ function render(){
     label.append(sub);row.append(label)
     function action(key,fn,group=row){
       const b=document.createElement('button')
-      b.textContent=t(key);b.onclick=fn;b.disabled=button.disabled
+      b.textContent=t(key);b.onclick=fn;b.disabled=loading||authBusy||restoring
       group.append(b);return b
     }
     const playButton=action(onlineName?'play':'signIn',()=>{
@@ -242,7 +253,7 @@ function render(){
       fillVersions(version,x.version,true);ram.value=x.ram;ram.oninput()
       go('play');form.requestSubmit()
     })
-    playButton.className='gold'
+    playButton.className='gold';playButton.disabled=button.disabled
     if(!launchableLoader(x)){
       playButton.disabled=true
       playButton.title=t(x.loader==='liteloader'?'legacyUnsupported':'incompatibleLoader')

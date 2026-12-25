@@ -7,6 +7,7 @@ ram.oninput = () => {
   $('output').value = Number(ram.value)/1024 + ' ' + t('gb')
 }
 ram.oninput()
+let gameRunning=false
 let onlineName='', loading=false, restoring=true, authBusy=false, reminderShown=false
 const loginButton=$('#signIn'), logoutButton=$('#signOut'), device=$('#device')
 const loginPrompt=$('#loginPrompt'), profileButton=$('#profileButton'), reminderSetting=$('#loginReminder')
@@ -20,7 +21,8 @@ function syncControls(){
   const busy=loading||authBusy||restoring
   $('fieldset').disabled=busy||!version.length
   $('#create').disabled=busy||!version.length
-  button.disabled=busy
+  button.disabled=busy||gameRunning
+  $('#getVersion').disabled=busy||gameRunning||!version.length
   loginButton.disabled=logoutButton.disabled=profileButton.disabled=busy
   loginButton.hidden=!!onlineName
   logoutButton.hidden=!onlineName
@@ -30,7 +32,7 @@ function syncControls(){
 function refreshAccountLabels(){
   profileButton.textContent=onlineName||t('accounts')
   button.classList.toggle('login',!onlineName&&!!version.length)
-  button.textContent=t(!version.length?'retry':onlineName?'play':'signIn')
+  button.textContent=t(gameRunning?'Minecraft запущен':!version.length?'retry':onlineName?'play':'signIn')
 }
 function showAccounts(){
   go('settings')
@@ -83,6 +85,7 @@ function accountReply(data){
   restoring=false
   authBusy=false
   onlineName=data.account==='online'?data.name||'':''
+  window.showSkinProfile(data)
   const state=data.account==='network'?'authNetwork':data.account
   $('#accountStatus').dataset.t=state
   $('#accountStatus').textContent=t(state)
@@ -101,6 +104,12 @@ function request(data){
   post(JSON.stringify(data))
 }
 window.chrome.webview.addEventListener('message',({data})=>{
+  if(data.skinResult!==undefined){skinReply(data.skinResult);return}
+  if(data.running){gameRunning=true;loading=false;syncControls()}
+  if(data.gameClosed){
+    gameRunning=false;syncControls()
+    if(loading)return
+  }
   if(data.share||data.shareProgress){sharing.reply(data);return}
   if(data.rinth||data.rinthProgress){modBrowser.reply(data);return}
   if(data.content){showFiles(data.content);return}
@@ -156,7 +165,7 @@ form.onsubmit=event=>{
     return
   }
   if(!onlineName){showAccounts();auth('login');return}
-  request({action:'play',version:gameVersion(),loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[gameVersion()])?.width||0,height:(selected||defaults[gameVersion()])?.height||0})
+  request({action:'play',downloadOnly:event.submitter===$('#getVersion'),version:gameVersion(),loader:selected?.loader||'vanilla',ram:+ram.value,instance:selected?.id||'',width:(selected||defaults[gameVersion()])?.width||0,height:(selected||defaults[gameVersion()])?.height||0})
 }
 
 document.addEventListener('contextmenu',e=>e.preventDefault())
@@ -213,3 +222,152 @@ for(const dialog of document.querySelectorAll('dialog')){
   })
 }
 request({action:'init'})
+
+function skinReply(ok){
+  loading=false
+  syncControls()
+  if(ok)window.skinApplied()
+  $('#skinMsg').textContent=t(ok?'skinDone':'skinFailed')
+}
+
+;(()=>{
+ const file=$('#skinFile'),arms=$('#arms'),name=$('#skinName'),msg=$('#skinMsg')
+ let chosen,items=[]
+ try{items=JSON.parse(localStorage.skinLibrary||'[]')}catch{}
+ function model(item){
+  const canvas=$('#avatar'),ctx=canvas.getContext('2d')
+  canvas.width=240;canvas.height=360;ctx.imageSmoothingEnabled=false
+  const tex=item.img,w=item.slim?3:4,legacy=tex.height===32
+  function block(x,y,width,h,d,u,v,over){
+   const X=120+9*x-d*2,Y=24+10*y-x+d
+   function face(a,b,c,e,f,g,i,j,m,n,shade,du,dv){
+    ctx.setTransform(a,b,c,e,f,g)
+    ctx.drawImage(tex,i,j,m,n,0,0,m,n)
+    if(over)ctx.drawImage(tex,i+du,j+dv,m,n,0,0,m,n)
+    if(shade){ctx.fillStyle=shade;ctx.fillRect(0,0,m,n)}
+   }
+   const du=over?over[0]-u:0,dv=over?over[1]-v:0
+   face(9,-1,4,2,X,Y-2*d,u,v-d,width,d,'#fff1',du,dv)
+   face(4,2,0,10,X,Y-2*d,u-d,v,d,h,'#0004',du,dv)
+   face(9,-1,0,10,X+4*d,Y,u,v,width,h,null,du,dv)
+  }
+  block(0,20,4,12,4,legacy?4:20,legacy?20:52,legacy?null:[4,52])
+  block(-4,20,4,12,4,4,20,legacy?null:[4,36])
+  block(4,8,w,12,4,legacy?44:36,legacy?20:52,legacy?null:[52,52])
+  block(-4,8,8,12,4,20,20,legacy?null:[20,36])
+  block(-4-w,8,w,12,4,44,20,legacy?null:[44,36])
+  block(-4,0,8,8,8,8,8,[40,8])
+ }
+ function fallback(){
+  const img=document.createElement('canvas');img.width=img.height=64
+  const c=img.getContext('2d')
+  function fill(color,...args){c.fillStyle=color;c.fillRect(...args)}
+  fill('#372b28',0,0,32,16);fill('#de9f74',8,10,8,6);fill('#de9f74',5,12,3,4)
+  for(const x of [9,13]){fill('#fff',x,12,2,1);fill('#303747',x===9?10:13,12,1,1)}
+  fill('#964e35',11,14,2,1)
+  fill('#303441',0,16,56,16);fill('#303441',16,48,32,16)
+  for(const [x,y] of [[0,16],[16,48]]){fill('#495777',x,y,16,13);fill('#e7e4d6',x,y+15,16,1)}
+  for(const [x,y] of [[40,16],[32,48]]){fill('#edb526',x,y,16,5);fill('#de9f74',x,y+13,16,3)}
+  fill('#ffce32',16,16,24,16);fill('#343441',23,20,2,12)
+  fill('#fff1ae',21,21,1,4);fill('#fff1ae',26,21,1,4)
+  return {img,slim:false}
+ }
+ const sample=fallback()
+ let current=sample
+ function library(){
+  chosen=null;$('#keepSkin').disabled=$('#wearSkin').disabled=true;$('#skinEditor').hidden=true;$('#skinLibrary').hidden=false
+  msg.textContent='';model(current)
+ }
+ window.showSkinProfile=data=>{
+  current=sample;library()
+  if(!onlineName||!/^https?:\/\/textures\.minecraft\.net\/texture\/[a-f0-9]+$/i.test(data.skin))return
+  const player=onlineName,img=new Image()
+  img.onload=()=>{
+   if(player!==onlineName)return
+   current={img,slim:data.slim}
+   if(!chosen)model(current)
+  }
+  img.src=data.skin.replace('http:','https:')
+ }
+ $('#newSkin').onclick=()=>{
+  chosen=null;name.value='';arms.selectedIndex=0
+  $('#skinEditor').hidden=false;$('#skinLibrary').hidden=true
+  $('#keepSkin').disabled=$('#wearSkin').disabled=true
+  model(sample);msg.textContent=''
+ }
+ $('#cancelSkin').onclick=library
+ window.skinApplied=()=>{if(chosen){current=chosen;library()}}
+ library()
+ function draw(canvas,item){
+  const ctx=canvas.getContext('2d'),w=item.slim?3:4
+  ctx.clearRect(0,0,20,32)
+  const part=(u,v,x,y,a,b,flip=false)=>{
+   ctx.save()
+   if(flip){ctx.translate(2*x+a,0);ctx.scale(-1,1)}
+   ctx.drawImage(item.img,u,v,a,b,x,y,a,b);ctx.restore()
+  }
+  part(8,8,6,0,8,8);part(40,8,6,0,8,8)
+  part(20,20,6,8,8,12);part(44,20,6-w,8,w,12);part(4,20,6,20,4,12)
+  if(item.img.height===32){
+   part(44,20,14,8,w,12,true);part(4,20,10,20,4,12,true)
+  }else{
+   part(36,52,14,8,w,12);part(20,52,10,20,4,12)
+   part(20,36,6,8,8,12);part(44,36,6-w,8,w,12);part(52,52,14,8,w,12)
+   part(4,36,6,20,4,12);part(4,52,10,20,4,12)
+  }
+ }
+ function select(item){
+  chosen={...item};name.value=item.name;arms.selectedIndex=+item.slim
+  $('#skinEditor').hidden=false;$('#skinLibrary').hidden=true;model(chosen);msg.textContent=''
+  $('#keepSkin').disabled=$('#wearSkin').disabled=false
+ }
+ arms.onchange=()=>{if(chosen)chosen.slim=!!arms.selectedIndex;model(chosen||{...sample,slim:!!arms.selectedIndex})}
+ $('#keepSkin').disabled=$('#wearSkin').disabled=true
+ $('#browseSkin').onclick=()=>file.click()
+ file.onchange=async()=>{
+  const f=file.files[0];file.value=''
+  if(!f)return
+  try{
+   if(f.type!=='image/png'||f.size>65536)throw Error()
+   const img=await createImageBitmap(f)
+   if(img.width!==64||![32,64].includes(img.height))throw Error()
+   const c=document.createElement('canvas');c.width=64;c.height=img.height
+   c.getContext('2d').drawImage(img,0,0)
+   select({name:f.name.slice(0,-4),png:c.toDataURL(),img,slim:false})
+  }catch{msg.textContent=t('skinInvalid')}
+ }
+ function save(next){
+  try{localStorage.skinLibrary=JSON.stringify(next);items=next;renderLibrary()}
+  catch{msg.textContent=t('skinFull')}
+ }
+ function renderLibrary(){
+  $('#wardrobe').replaceChildren()
+  for(const item of items){
+   const box=document.createElement('div'),b=document.createElement('button'),del=document.createElement('button')
+   const c=document.createElement('canvas');c.width=20;c.height=32
+   b.append(c,item.name);del.textContent='×';del.title=t('remove')
+   b.disabled=true
+   fetchSkin(item.png).then(img=>{
+    draw(c,{...item,img});b.disabled=false;b.onclick=()=>select({...item,img})
+    
+   }).catch(()=>{})
+   del.onclick=()=>save(items.filter(x=>x!==item))
+   box.append(b,del);$('#wardrobe').append(box)
+  }
+ }
+ function bytes(png){return Uint8Array.from(atob(png.split(',')[1]),c=>c.charCodeAt(0))}
+ function fetchSkin(png){return createImageBitmap(new Blob([bytes(png)],{type:'image/png'}))}
+ function remember(){
+  const {png,slim}=chosen
+  save([{png,slim,name:name.value.trim()||'Skin'},...items.filter(x=>x.png!==png||x.slim!==slim)])
+ }
+ $('#keepSkin').onclick=()=>{remember();if(items.some(x=>x.png===chosen.png))library()}
+ $('#wearSkin').onclick=()=>{
+  if(!onlineName)return showAccounts()
+  if(loading||authBusy||restoring||packBusy){msg.textContent=t('mrWait');return}
+  msg.textContent='';remember();if(msg.textContent)return
+  loading=true;syncControls();msg.textContent=onlineName+'...'
+  post(JSON.stringify({action:'skin',png:Array.from(bytes(chosen.png)),slim:chosen.slim,player:onlineName}))
+ }
+ renderLibrary()
+})()

@@ -13,7 +13,7 @@ static HWND window;
 static int dpi=96;
 static ICoreWebView2Controller* controller;
 static ICoreWebView2* web;
-static std::atomic_bool busy;
+static std::atomic_bool busy, playing;
 constexpr UINT reply=WM_APP+1;
 
 void failure(){
@@ -94,7 +94,7 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
                 auto data=new wstring(wide(result));
                 if(!PostMessageW(window,reply,0,reinterpret_cast<LPARAM>(data)))delete data;
             });
-            if(updates::restart()&&!busy)PostMessageW(window,WM_CLOSE,0,0);
+            if(updates::restart()&&!busy&&!playing)PostMessageW(window,WM_CLOSE,0,0);
         }).detach();
         return;
     }
@@ -103,6 +103,7 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
     if((art?fetching:busy).exchange(true))return;
     std::thread([request,art]{
         string finalReply;
+        bool monitoring=false;
         auto deliver=[](const string& result){
             auto data=new wstring(wide(result));
             if(!PostMessageW(window,reply,0,reinterpret_cast<LPARAM>(data))){
@@ -111,6 +112,11 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
         };
         handle(request,[&](string result){
             const auto message=nlohmann::json::parse(result,nullptr,false);
+            if(message.is_object()&&message.value("running",false)){
+                monitoring=true;
+                playing=true;
+                busy=false;
+            }
             if(!message.is_discarded()&&(message.value("done",false)||
                 (message.contains("account")&&message.value("account",string{})!="code"))){
                 finalReply=std::move(result);
@@ -118,11 +124,16 @@ Message messages([](ICoreWebView2*,ICoreWebView2WebMessageReceivedEventArgs* arg
                 deliver(result);
             }
         });
-        (art?fetching:busy)=false;
+        if(monitoring){
+            playing=false;
+            auto end=nlohmann::json::parse(finalReply);
+            end["gameClosed"]=true;
+            finalReply=end.dump();
+        }else (art?fetching:busy)=false;
         if(!finalReply.empty()){
             deliver(finalReply);
         }
-        if(!art&&updates::restart())PostMessageW(window,WM_CLOSE,0,0);
+        if(!art&&!playing&&!busy&&updates::restart())PostMessageW(window,WM_CLOSE,0,0);
     }).detach();
 });
 void resize(){

@@ -512,6 +512,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     }
     batch(resources,send,"Ресурсы",58,99);
     auto gameAssets=legacyAssets(assets,game,index,objects);
+    if(q.value("downloadOnly",false))return;
     auto session=account::current();
     std::map<string,string> vars{
         {"game_assets",utf(gameAssets)},
@@ -561,7 +562,7 @@ void play(const fs::path& game,const J& q,const J& ver,int ram,const Send& send)
     if(!CreateProcessW(exe.c_str(),cmd.data(),nullptr,nullptr,FALSE,0,nullptr,game.c_str(),&si,&pi))
         throw runtime_error("Не удалось запустить Java, "+std::to_string(GetLastError()));
     CloseHandle(pi.hThread);
-    send(J{{"installedId",id},{"status","Minecraft запущен"},{"progress",100}}.dump());
+    send(J{{"installedId",id},{"running",true},{"status","Minecraft запущен"},{"progress",100}}.dump());
     WaitForSingleObject(pi.hProcess,INFINITE);
     DWORD exitCode=0;
     GetExitCodeProcess(pi.hProcess,&exitCode);
@@ -608,6 +609,16 @@ void handle(string request,Send send){
     }
     try{
         auto q=J::parse(request);
+        if(q.at("action")=="skin"){
+            bool ok=false;
+            try{
+                auto bytes=q.at("png").get<std::vector<unsigned char>>();
+                account::skin(string(bytes.begin(),bytes.end()),q.at("slim"),q.at("player"));
+                ok=true;
+            }catch(const std::exception&){}
+            send(J{{"done",true},{"skinResult",ok}}.dump());
+            return;
+        }
         if(q.at("action")=="share"){
             J result;
             try{result=sharing::run(q,send);}
@@ -704,7 +715,8 @@ void handle(string request,Send send){
             J profile={{"version",id},{"loader",loader},{"ram",ram},{"instance",key},{"width",q.value("width",0)},{"height",q.value("height",0)}};
             std::ofstream(settings)<<profile.dump();
             play(game,q,v,ram,send);
-            send(J{{"done",true},{"status","Игра закрыта"}}.dump());
+            if(q.value("downloadOnly",false))send(J{{"installedId",id},{"done",true},{"progress",100},{"status","versionReady"}}.dump());
+            else send(J{{"done",true},{"status","Игра закрыта"}}.dump());
             return;
         }
         throw runtime_error("Версия не найдена");

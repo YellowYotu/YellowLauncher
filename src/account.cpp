@@ -15,6 +15,8 @@ namespace account {
 namespace {
 std::atomic_bool cancelled{};
 Session active;
+string skinUrl;
+bool slimModel=false;
 using Clock=std::chrono::steady_clock;
 Clock::time_point expires;
 string client(){
@@ -47,7 +49,7 @@ string encode(const string& s){
     return out;
 }
 struct Http {HINTERNET h; ~Http(){if(h)WinHttpCloseHandle(h);}};
-J call(const wchar_t* host,const wchar_t* path,const string& body={},const string& bearer={},bool form=false){
+J call(const wchar_t* host,const wchar_t* path,const string& body={},const string& bearer={},bool form=false,const wstring& extra={}){
     auto check=[](bool ok){if(!ok)throw std::runtime_error("network");};
     Http s{WinHttpOpen(L"YellowLauncher",WINHTTP_ACCESS_TYPE_AUTOMATIC_PROXY,nullptr,nullptr,0)};
     check(s.h);WinHttpSetTimeouts(s.h,5000,8000,12000,18000);
@@ -59,6 +61,7 @@ J call(const wchar_t* host,const wchar_t* path,const string& body={},const strin
     wstring headers=L"Accept: application/json\r\n";
     if(!bearer.empty())headers+=L"Authorization: Bearer "+wide(bearer)+L"\r\n";
     else headers+=form?L"Content-Type: application/x-www-form-urlencoded\r\n":L"Content-Type: application/json\r\n";
+    headers+=extra;
     check(WinHttpSendRequest(r.h,headers.c_str(),-1L,(void*)body.data(),body.size(),body.size(),0));
     check(WinHttpReceiveResponse(r.h,nullptr));
     DWORD status=0,len=sizeof(status);
@@ -105,6 +108,14 @@ void exchange(const J& ms){
     }
     if(ms.contains("refresh_token")){
         save(ms.at("refresh_token"));
+    }
+    skinUrl.clear();
+    slimModel=false;
+    for(const auto& skin:profile.value("skins",J::array())){
+        if(skin.value("state","")=="ACTIVE"){
+            skinUrl=skin.value("url","");
+            slimModel=skin.value("variant","")=="SLIM";
+        }
     }
     active=next;
     expires=Clock::now()+std::chrono::seconds(mc.value("expires_in",3600)-120);
@@ -154,6 +165,20 @@ Session current(){
     }
     return active;
 }
+void skin(const string& png,bool slim,const string& player){
+    auto session=current();
+    if(player!=session.name||png.size()<33||png.size()>65536||
+       png.compare(0,8,"\x89PNG\r\n\x1a\n",8)||png.compare(16,7,"\0\0\0\x40\0\0\0",7)||
+       (png[23]!=64&&png[23]!=32))throw std::runtime_error("Invalid skin");
+    const string boundary="YellowSkinForm7ec9f854";
+    if(png.find(boundary)!=string::npos)throw std::runtime_error("Invalid skin");
+    string body="--"+boundary+"\r\nContent-Disposition: form-data; name=\"variant\"\r\n\r\n"+
+        (slim?"slim":"classic")+"\r\n--"+boundary+
+        "\r\nContent-Disposition: form-data; name=\"file\"; filename=\"skin.png\"\r\nContent-Type: image/png\r\n\r\n"+
+        png+"\r\n--"+boundary+"--\r\n";
+    call(L"api.minecraftservices.com",L"/minecraft/profile/skins",body,session.token,false,
+         L"Content-Type: multipart/form-data; boundary="+wide(boundary)+L"\r\n");
+}
 void command(const string& action,Send send){
     cancelled=false;
     string status="signedOut";
@@ -178,6 +203,6 @@ void command(const string& action,Send send){
             status="authFailed";
         }
     }catch(...){active={};status="authFailed";}
-    send(J{{"account",status},{"name",active.name}}.dump());
+    send(J{{"account",status},{"name",active.name},{"skin",active.token.empty()?"":skinUrl},{"slim",slimModel}}.dump());
 }
 }
